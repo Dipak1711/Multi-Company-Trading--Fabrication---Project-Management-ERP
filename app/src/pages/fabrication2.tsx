@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { AlertTriangle, Boxes, CheckCircle2, Layers, Package, Plus, Ruler, ShieldCheck, Tag, XCircle } from 'lucide-react'
+import { Fragment, useMemo, useState } from 'react'
+import { ChevronRight, Download, Search, AlertTriangle, Boxes, CheckCircle2, Layers, Package, Plus, Ruler, ShieldCheck, Tag, XCircle } from 'lucide-react'
 import { CrudPage, DataTable, type ColDef, type CrudConfig } from '../components/Crud'
 import { db } from '../lib/store'
 import { useApp, stockByItem } from '../lib/domain'
@@ -7,6 +7,7 @@ import { cn, fmtDate, groupBy, money, moneyShort, num, sum, today } from '../lib
 import { Badge, Button, Card, CardHeader, Empty, PageHeader, Progress, StatCard } from '../components/ui'
 import { Bars, PALETTE } from '../components/charts'
 import { go } from '../router'
+import { exportXlsx } from '../lib/exporter'
 import { refCol } from './common'
 import { STAGES } from './fabrication'
 
@@ -31,17 +32,39 @@ export function FabMaterialConsumption() {
 
 /* ---- Pipe size / thickness / brand management ---- */
 export function AttrManager({ attr }: { attr: 'dia' | 'thickness' | 'brand' }) {
-  const app = useApp(); const [sel, setSel] = useState<string | null>(null)
+  const app = useApp(); const [open, setOpen] = useState<string | null>(null); const [q, setQ] = useState(''); const [dir, setDir] = useState<'asc' | 'desc'>('asc')
   const sb = useMemo(() => stockByItem(app.scoped('stockMoves')), [app.d, app.cid])
-  const pipes = app.d.items.filter((i) => i.isPipe).map((i) => ({ ...i, qty: sb[i.id] || 0, meters: (sb[i.id] || 0) * i.length, value: (sb[i.id] || 0) * i.purchaseRate }))
-  const T = { dia: ['Pipe Size Management', 'Pipe sizes (diameter in mm) and the stock held in each', 'mm', Ruler], thickness: ['Thickness Management', 'Wall thicknesses and the stock held in each', 'mm', Layers], brand: ['Brand / Manufacturer Management', 'Brands and manufacturers with their pipe ranges', '', Tag] }[attr] as any; const Icon = T[3]
-  const groups = Object.entries(groupBy(pipes, (p) => String(p[attr]))).map(([k, ps]) => ({ k, ps, qty: sum(ps, (p) => p.qty), meters: sum(ps, (p) => p.meters), value: sum(ps, (p) => p.value), variants: new Set(ps.map((p) => (attr === 'dia' ? p.thickness : attr === 'thickness' ? p.dia : p.dia))).size })).sort((a, b) => (attr === 'brand' ? a.k.localeCompare(b.k) : +a.k - +b.k))
-  const max = Math.max(1, ...groups.map((g) => g.qty)); const cur = groups.find((g) => g.k === sel)
-  const cols: ColDef[] = [{ key: 'name', label: 'Item', render: (r) => <span className="font-semibold">{r.name}</span> }, { key: 'brand', label: 'Brand' }, { key: 'thickness', label: 'Thickness', render: (r) => r.thickness + ' mm' }, { key: 'length', label: 'Length', render: (r) => r.length + ' m' }, { key: 'qty', label: 'Stock (pcs)', align: 'right', render: (r) => <b>{num(r.qty)}</b> }, { key: 'meters', label: 'Meters', type: 'num', align: 'right' }, { key: 'value', label: 'Value', type: 'money', align: 'right' }]
+  const pipes = app.d.items.filter((i) => i.isPipe).map((i) => ({ ...i, qty: sb[i.id] || 0, meters: (sb[i.id] || 0) * i.length, kg: (sb[i.id] || 0) * (i.weight || 0), value: (sb[i.id] || 0) * i.purchaseRate }))
+  const T = { dia: ['Pipe Size Management', 'Pipe sizes (diameter in mm) and the stock held in each', 'Size', 'mm', Ruler], thickness: ['Thickness Management', 'Wall thicknesses and the stock held in each', 'Thickness', 'mm', Layers], brand: ['Brand / Manufacturer Management', 'Brands and manufacturers with their pipe ranges', 'Brand', '', Tag] }[attr] as any; const Icon = T[4]
+  const all = Object.entries(groupBy(pipes, (p) => String(p[attr]))).map(([k, ps]) => ({ k, ps, qty: sum(ps, (p) => p.qty), meters: sum(ps, (p) => p.meters), kg: sum(ps, (p) => p.kg), value: sum(ps, (p) => p.value), variants: new Set(ps.map((p) => (attr === 'dia' ? p.thickness : p.dia))).size, brands: new Set(ps.map((p) => p.brand)).size }))
+  const groups = all.filter((g) => !q || g.k.toLowerCase().includes(q.toLowerCase()) || g.ps.some((p) => p.name.toLowerCase().includes(q.toLowerCase()))).sort((a, b) => (attr === 'brand' ? a.k.localeCompare(b.k) : +a.k - +b.k) * (dir === 'asc' ? 1 : -1))
+  const max = Math.max(1, ...all.map((g) => g.qty))
+  const doExport = () => exportXlsx(T[0].toLowerCase().replace(/\W+/g, '-'), T[0], [{ key: 'k', label: T[2] + (T[3] ? ' (' + T[3] + ')' : '') }, { key: 'items', label: 'Items', align: 'right', fmt: 'num' }, { key: 'qty', label: 'Stock (pcs)', align: 'right', fmt: 'num' }, { key: 'meters', label: 'Meters', align: 'right', fmt: 'num' }, { key: 'kg', label: 'Weight (kg)', align: 'right', fmt: 'num' }, { key: 'value', label: 'Value', align: 'right', fmt: 'money' }], groups.map((g) => ({ k: g.k, items: g.ps.length, qty: g.qty, meters: g.meters, kg: g.kg, value: g.value })))
   return (
     <div><PageHeader title={T[0]} icon={<Icon size={22} />} subtitle={T[1]} actions={<Button icon={<Plus size={16} />} onClick={() => go('/fabrication/products')}>Add pipe item</Button>} />
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-5"><StatCard label={attr === 'dia' ? 'Sizes' : attr === 'thickness' ? 'Thicknesses' : 'Brands'} value={groups.length} icon={<Icon size={22} />} /><StatCard label="Pipe items" value={pipes.length} icon={<Package size={22} />} tone="violet" delay={0.05} /><StatCard label="Stock (pcs)" value={sum(pipes, (p) => p.qty)} icon={<Boxes size={22} />} tone="teal" delay={0.1} /><StatCard label="Stock value" value={sum(pipes, (p) => p.value)} format={moneyShort} icon={<Layers size={22} />} tone="gold" delay={0.15} /></div>
-      <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-5">{groups.map((g) => <button key={g.k} onClick={() => setSel(sel === g.k ? null : g.k)} className={cn('card card-hover p-4 text-left', sel === g.k && '!border-amber-400 ring-2 ring-amber-200')}><div className="flex items-baseline justify-between"><p className="font-display font-extrabold text-2xl">{g.k}<span className="text-sm text-muted font-semibold ml-1">{T[2]}</span></p><Badge tone="slate" dot={false}>{g.ps.length} items</Badge></div><p className="text-sm text-muted mt-1">{num(g.qty)} pcs · {num(g.meters)} m</p><Progress value={(g.qty / max) * 100} tone="gold" className="mt-3" height={6} /><p className="text-xs text-slate-500 mt-2">{moneyShort(g.value)} · {g.variants} {attr === 'dia' ? 'thickness' : 'size'} variant(s)</p></button>)}</div>
-      {cur ? <DataTable columns={cols} rows={cur.ps} app={app} title={`${T[0]} ${cur.k}`} /> : <Card><Empty title="Select a card above" hint="Click a size, thickness or brand to see every item and its stock." icon={<Icon size={28} />} /></Card>}</div>
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-5"><StatCard label={attr === 'thickness' ? 'Thicknesses' : T[2] + 's'} value={all.length} icon={<Icon size={22} />} /><StatCard label="Pipe items" value={pipes.length} icon={<Package size={22} />} tone="violet" delay={0.05} /><StatCard label="Stock (pcs)" value={sum(pipes, (p) => p.qty)} icon={<Boxes size={22} />} tone="teal" delay={0.1} /><StatCard label="Stock value" value={sum(pipes, (p) => p.value)} format={moneyShort} icon={<Layers size={22} />} tone="gold" delay={0.15} /></div>
+      <Card className="overflow-hidden">
+        <div className="p-4 flex flex-wrap items-center gap-2.5 border-b border-line">
+          <div className="relative flex-1 min-w-[200px] max-w-sm"><Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" /><input className="input !pl-10 !py-2.5 bg-slate-50 border-transparent focus:bg-white" placeholder={`Search ${T[2].toLowerCase()} or item…`} value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <span className="text-xs text-muted">Click a row to see its items</span>
+          <Button variant="outline" size="sm" className="ml-auto" icon={<Download size={15} />} onClick={doExport}>Excel</Button>
+        </div>
+        <div className="table-wrap"><table className="tbl">
+          <thead><tr><th className="w-10" /><th className="cursor-pointer select-none" onClick={() => setDir(dir === 'asc' ? 'desc' : 'asc')}>{T[2]}{T[3] ? ` (${T[3]})` : ''} {dir === 'asc' ? '↑' : '↓'}</th><th className="text-right">Items</th><th className="text-right">{attr === 'dia' ? 'Thickness variants' : attr === 'thickness' ? 'Size variants' : 'Sizes'}</th><th className="w-56">Stock level</th><th className="text-right">Stock (pcs)</th><th className="text-right">Meters</th><th className="text-right">Weight (kg)</th><th className="text-right">Value</th></tr></thead>
+          <tbody>
+            {groups.map((g) => { const isOpen = open === g.k; return (
+              <Fragment key={g.k}>
+                <tr onClick={() => setOpen(isOpen ? null : g.k)} className={cn('cursor-pointer', isOpen && 'bg-amber-50/50')}>
+                  <td><ChevronRight size={16} className={cn('text-slate-400 transition-transform', isOpen && 'rotate-90 text-amber-600')} /></td>
+                  <td><span className="font-display font-extrabold text-[16px]">{g.k}</span>{T[3] && <span className="text-muted text-xs font-semibold ml-1">{T[3]}</span>}</td>
+                  <td className="text-right tabular-nums">{g.ps.length}</td><td className="text-right tabular-nums">{attr === 'brand' ? g.variants : g.variants}</td>
+                  <td><div className="flex items-center gap-2.5"><Progress value={(g.qty / max) * 100} tone="gold" height={7} /></div></td>
+                  <td className="text-right font-bold tabular-nums">{num(g.qty)}</td><td className="text-right tabular-nums">{num(g.meters)}</td><td className="text-right tabular-nums">{num(g.kg)}</td><td className="text-right font-semibold tabular-nums">{money(g.value)}</td>
+                </tr>
+                {isOpen && <tr><td colSpan={9} className="!p-0 bg-slate-50/70"><div className="px-6 py-4"><table className="w-full text-[13px]"><thead><tr className="text-[11px] uppercase tracking-wide text-muted"><th className="text-left py-1.5 font-semibold">Item</th><th className="text-left font-semibold">Type</th><th className="text-left font-semibold">Brand</th><th className="text-right font-semibold">Size</th><th className="text-right font-semibold">Thickness</th><th className="text-right font-semibold">Length</th><th className="text-right font-semibold">Stock (pcs)</th><th className="text-right font-semibold">Meters</th><th className="text-right font-semibold">Value</th></tr></thead><tbody>{g.ps.map((p) => <tr key={p.id} className="border-t border-line/70"><td className="py-2 font-medium max-w-[280px] truncate">{p.name}</td><td>{p.pipeType}</td><td>{p.brand}</td><td className="text-right tabular-nums">{p.dia} mm</td><td className="text-right tabular-nums">{p.thickness} mm</td><td className="text-right tabular-nums">{p.length} m</td><td className={cn('text-right font-bold tabular-nums', p.qty <= p.reorder && 'text-rose-600')}>{num(p.qty)}</td><td className="text-right tabular-nums">{num(p.meters)}</td><td className="text-right tabular-nums">{money(p.value)}</td></tr>)}</tbody></table></div></td></tr>}
+              </Fragment>) })}
+            {groups.length > 0 && <tr className="bg-slate-50 font-bold"><td /><td>Total</td><td className="text-right tabular-nums">{sum(groups, (g) => g.ps.length)}</td><td /><td /><td className="text-right tabular-nums">{num(sum(groups, (g) => g.qty))}</td><td className="text-right tabular-nums">{num(sum(groups, (g) => g.meters))}</td><td className="text-right tabular-nums">{num(sum(groups, (g) => g.kg))}</td><td className="text-right tabular-nums">{money(sum(groups, (g) => g.value))}</td></tr>}
+          </tbody></table>{!groups.length && <Empty title="No matches" hint="Try a different search." />}</div>
+      </Card></div>
   )
 }

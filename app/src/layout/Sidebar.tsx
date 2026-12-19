@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { AlertTriangle, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BarChart3, Bell, BookOpen, Boxes, Briefcase, Building2, CalendarDays, Calculator, CheckCircle2, ChevronDown, ChevronRight, Circle, ClipboardCheck, ClipboardList, Clock, Database, FileSpreadsheet, FileText, FolderOpen, HandCoins, HardHat, History, Landmark, LayoutDashboard, Layers, MapPin, MessageSquare, Package, PackageCheck, PackageMinus, PackagePlus, Phone, Receipt, Ruler, Scale, Settings, ShieldCheck, ShoppingCart, SlidersHorizontal, Tag, Target, TrendingUp, Truck, Undo2, User, Users, Factory, Banknote, Wallet } from 'lucide-react'
+import { Handshake, Wrench as WrenchIcon, AlertTriangle, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BarChart3, Bell, BookOpen, Boxes, Briefcase, Building2, CalendarDays, Calculator, CheckCircle2, ChevronDown, ChevronRight, Circle, ClipboardCheck, ClipboardList, Clock, Database, FileSpreadsheet, FileText, FolderOpen, HandCoins, HardHat, History, Landmark, LayoutDashboard, Layers, MapPin, MessageSquare, Package, PackageCheck, PackageMinus, PackagePlus, Phone, Receipt, Ruler, Scale, Settings, ShieldCheck, ShoppingCart, SlidersHorizontal, Tag, Target, TrendingUp, Truck, Undo2, User, Users, Factory, Banknote, Wallet } from 'lucide-react'
 import { useApp, ROLE_MODULES } from '../lib/domain'
 import { useAlerts } from '../lib/alerts'
 import { cn } from '../lib/utils'
@@ -16,17 +16,24 @@ const RULES: [RegExp, any][] = [
   [/chart of/i, BookOpen], [/supplier pay/i, ArrowUpRight], [/customer pay/i, ArrowDownLeft], [/bank/i, Landmark], [/expense/i, Receipt], [/journal/i, FileText], [/receivable|payable/i, Wallet], [/profit/i, TrendingUp], [/balance/i, Scale], [/cash flow/i, Banknote], [/employee/i, Users], [/department/i, Briefcase], [/leave/i, CalendarDays], [/salary|payroll/i, Wallet], [/pf/i, ShieldCheck], [/notif/i, Bell], [/compan/i, Building2], [/user/i, Users], [/backup/i, Database], [/setting/i, Settings], [/report/i, BarChart3],
 ]
 const TONES = ['bg-amber-100 text-amber-700', 'bg-rose-100 text-rose-600', 'bg-violet-100 text-violet-600', 'bg-emerald-100 text-emerald-600', 'bg-sky-100 text-sky-600', 'bg-orange-100 text-orange-700', 'bg-blue-100 text-blue-600', 'bg-teal-100 text-teal-600']
+const TONE: Record<string, string> = { blue: 'bg-blue-100 text-blue-600', amber: 'bg-amber-100 text-amber-700', violet: 'bg-violet-100 text-violet-600', orange: 'bg-orange-100 text-orange-700', emerald: 'bg-emerald-100 text-emerald-600', teal: 'bg-teal-100 text-teal-600', rose: 'bg-rose-100 text-rose-600', sky: 'bg-sky-100 text-sky-600', slate: 'bg-slate-200 text-slate-600' }
+const GS: Record<string, [any, string]> = {
+  't-dash': [LayoutDashboard, 'blue'], 't-crm': [Handshake, 'emerald'], 't-purchase': [ShoppingCart, 'amber'], 't-inv': [Boxes, 'violet'], 't-rep': [BarChart3, 'orange'],
+  'f-dash': [LayoutDashboard, 'orange'], 'f-prod': [Package, 'amber'], 'f-raw': [Boxes, 'teal'], 'f-production': [Factory, 'rose'], 'f-qc': [ShieldCheck, 'emerald'], 'f-rep': [BarChart3, 'violet'],
+  'p-dash': [LayoutDashboard, 'teal'], 'p-proj': [HardHat, 'blue'], 'p-wo': [ClipboardCheck, 'violet'], 'p-site': [WrenchIcon, 'amber'], 'p-daily': [ClipboardList, 'emerald'], 'p-exp': [Wallet, 'rose'], 'p-rep': [BarChart3, 'orange'],
+  'c-acc': [Banknote, 'emerald'], 'c-hr': [Users, 'blue'], 'c-studio': [FileSpreadsheet, 'teal'], 'c-rep': [FolderOpen, 'amber'], 'c-set': [Settings, 'slate'],
+}
 const iconFor = (label: string) => RULES.find(([r]) => r.test(label))?.[1] || Circle
 const toneFor = (label: string) => TONES[[...label].reduce((a, c) => a + c.charCodeAt(0), 0) % TONES.length]
 
-function Leaf({ to, label, color, onNavigate, badge, indent }: { to: string; label: string; color: string; onNavigate?: () => void; badge?: number; indent?: boolean }) {
-  const Icon = iconFor(label)
+function Leaf({ to, label, color, onNavigate, badge, indent, tone, icon }: { to: string; label: string; color: string; onNavigate?: () => void; badge?: number; indent?: boolean; tone?: string; icon?: any }) {
+  const Icon = icon || iconFor(label)
   return (
     <NavLink to={to} onClick={onNavigate} className="block">
       {({ isActive }) => (
         <div className={cn('relative flex items-center gap-3 rounded-2xl px-2 py-1.5 transition-all duration-200', isActive ? 'text-white' : 'text-slate-600 hover:bg-slate-100/80 hover:translate-x-0.5')}>
           {isActive && <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-2xl" style={{ background: `linear-gradient(100deg, ${color}, ${color}cc)`, boxShadow: `0 10px 22px -10px ${color}` }} transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
-          <span className={cn('relative size-8 rounded-xl grid place-items-center shrink-0 transition', isActive ? 'bg-white/25 text-white' : toneFor(label))}><Icon size={indent ? 16 : 17} /></span>
+          <span className={cn('relative size-8 rounded-xl grid place-items-center shrink-0 transition', isActive ? 'bg-white/25 text-white' : tone ? TONE[tone] : toneFor(label))}><Icon size={indent ? 16 : 17} /></span>
           <span className={cn('relative flex-1 truncate text-[13px]', isActive ? 'font-bold' : 'font-medium')}>{label}</span>
           {!!badge && <span className={cn('relative min-w-6 h-6 px-1.5 rounded-full grid place-items-center text-[11px] font-bold border', isActive ? 'bg-white/25 border-white/30 text-white' : 'bg-white border-slate-200 text-slate-600')}>{badge}</span>}
         </div>
@@ -65,19 +72,19 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                   <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }} className="overflow-hidden">
                     <div className="ml-7 pl-3 border-l-2 my-2 space-y-1" style={{ borderColor: s.c1 + '33' }}>
                       {s.groups.map((g) => {
-                        if (g.path) return <Leaf key={g.id} to={g.path} label={g.label} color={s.c1} onNavigate={onNavigate} badge={badges[g.path]} />
-                        const gOpen = !!openGroups[g.id]; const GI = iconFor(g.label)
+                        if (g.path) return <Leaf key={g.id} to={g.path} label={g.label} color={s.c1} onNavigate={onNavigate} badge={badges[g.path]} tone={GS[g.id]?.[1]} icon={GS[g.id]?.[0]} />
+                        const gOpen = !!openGroups[g.id]; const GI = iconFor(g.label); const [GIcon, gTone] = GS[g.id] || [GI, 'slate']
                         return (
                           <div key={g.id}>
                             <button onClick={() => setOpenGroups((o) => ({ ...o, [g.id]: !gOpen }))} className="w-full flex items-center gap-3 rounded-2xl px-2 py-1.5 text-left hover:bg-slate-100/80 transition">
-                              <span className="size-8 rounded-xl grid place-items-center bg-white border border-slate-200 text-slate-500 shrink-0">{g.icon}</span>
-                              <span className="flex-1 text-[13.5px] font-bold text-ink truncate">{g.label}</span>
+                              <span className={cn('size-8 rounded-xl grid place-items-center shrink-0', TONE[gTone])}><GIcon size={17} /></span>
+                              <span className="flex-1 text-[13.5px] font-bold text-ink leading-tight">{g.label}</span>
                               <ChevronDown size={15} className={cn('text-slate-400 transition-transform duration-300 mr-1', !gOpen && '-rotate-90')} />
                             </button>
                             <AnimatePresence initial={false}>
                               {gOpen && (
                                 <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22 }} className="overflow-hidden">
-                                  <div className="ml-6 pl-3 border-l border-slate-200 my-1 space-y-0.5">{g.items!.map((it) => <Leaf key={it.path} to={it.path} label={it.label} color={s.c1} onNavigate={onNavigate} badge={badges[it.path]} indent />)}</div>
+                                  <div className="ml-6 pl-3 border-l border-slate-200 my-1 space-y-0.5">{g.items!.map((it) => <Leaf key={it.path} to={it.path} label={it.label} color={s.c1} onNavigate={onNavigate} badge={badges[it.path]} indent tone={gTone} />)}</div>
                                 </motion.div>
                               )}
                             </AnimatePresence>
