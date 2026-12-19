@@ -8,7 +8,7 @@ export const COLLECTIONS = [
   'companies', 'users', 'settings', 'locations',
   'leads', 'customers', 'followups', 'quotations', 'salesOrders', 'workOrders', 'invoices', 'comms',
   'suppliers', 'purchaseRequests', 'purchaseOrders', 'grns', 'bills', 'purchaseReturns',
-  'categories', 'items', 'stockMoves', 'transfers',
+  'categories', 'pipeAttrs', 'items', 'stockMoves', 'transfers',
   'productionOrders', 'productionEntries', 'qcChecks',
   'projects', 'siteReports',
   'advances', 'expenses', 'reimbursements',

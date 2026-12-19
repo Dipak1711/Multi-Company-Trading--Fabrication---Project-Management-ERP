@@ -19,6 +19,11 @@ export function seedIfNeeded() {
 }
 /** Additive migrations: adds sample data for modules introduced after first launch, never touches existing records. */
 function migrate() {
+  if (!db.all('pipeAttrs').length && db.all('items').length) {
+    const seen = new Set<string>(); const rows: any[] = []
+    db.all('items').filter((i) => i.isPipe).forEach((i) => { for (const [kind, v] of [['dia', i.dia], ['thickness', i.thickness], ['brand', i.brand]] as const) { const k = kind + '|' + v; if (v !== undefined && v !== '' && !seen.has(k)) { seen.add(k); rows.push({ kind, value: String(v) }) } } })
+    if (rows.length) db.insertMany('pipeAttrs', rows)
+  }
   if (!db.all('qcChecks').length && db.all('productionOrders').length) {
     const R = rng(77); const rows: any[] = []
     db.all('productionOrders').forEach((o, oi) => { for (let k = 0; k < 2; k++) { const checked = Math.round(8 + R() * 14); const failed = R() < 0.55 ? Math.round(R() * 3) : 0; const stage = ['Welding', 'Testing', 'Painting'][(oi + k) % 3]; rows.push({ id: `qc_${o.id}_${k}`, companyId: o.companyId, no: `QC-${db.get('companies', o.companyId)?.short}-2026-${String(rows.length + 1).padStart(4, '0')}`, orderId: o.id, date: daysAgo(3 + k * 5 + oi), stage, inspector: 'Imran Sheikh', checkedQty: checked, passedQty: checked - failed, failedQty: failed, defect: failed ? ['Weld porosity', 'Dimension mismatch', 'Leak at hydro-test'][(oi + k) % 3] : 'None', result: failed === 0 ? 'Passed' : failed > 2 ? 'Rejected' : 'Rework', photos: [], remarks: '' }) } })
