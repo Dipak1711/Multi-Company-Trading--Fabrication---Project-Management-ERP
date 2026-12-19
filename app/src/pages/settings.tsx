@@ -72,14 +72,10 @@ const users: CrudConfig = {
   columns: [{ key: 'name', label: 'User', render: (r) => <div className="flex items-center gap-3"><Avatar name={r.name} size={34} /><div><p className="font-semibold">{r.name}</p><p className="text-xs text-muted">@{r.username}</p></div></div>, value: (r) => r.name }, { key: 'role', label: 'Role', type: 'badge' }, { key: 'companies', label: 'Companies', value: (r) => (r.companyIds?.includes('*') ? 'All' : r.companyIds?.map((c: string) => db.get('companies', c)?.short).join(', ')), render: (r) => (r.companyIds?.includes('*') ? <Badge tone="gold">All companies</Badge> : <span className="text-sm">{r.companyIds?.map((c: string) => db.get('companies', c)?.short).join(', ')}</span>) }, { key: 'title', label: 'Title' }],
   filters: [{ key: 'role', label: 'Role', options: [...ROLES] }],
   canDelete: (r) => (r.id === getSession().userId ? 'You cannot delete the account you are signed in with.' : true),
-  extra: <RoleMatrix />,
+  extra: <RoleHint />,
 }
-function RoleMatrix() {
-  const app = useApp()
-  const lab = (p: any) => (!p.v ? <span className="text-slate-200">—</span> : p.a && p.e && p.d ? <Badge tone="green" dot={false}>Full</Badge> : p.a || p.e || p.d ? <Badge tone="amber" dot={false}>{[p.a && 'Add', p.e && 'Edit', p.d && 'Del'].filter(Boolean).join('·')}</Badge> : <Badge tone="slate" dot={false}>View</Badge>)
-  return (
-    <Card className="mb-5 overflow-hidden"><CardHeader title="What each role can do" subtitle="Full = view, add, edit and delete · change these in Roles & Permissions" icon={<ShieldCheck size={18} />} action={<Link to="/common/roles" className="text-sm font-semibold text-brand-600">Edit permissions</Link>} /><div className="table-wrap"><table className="tbl"><thead><tr><th>Role</th>{PERM_MODULES.map((m) => <th key={m.key} className="text-center !px-2 !text-[10px]">{m.label}</th>)}</tr></thead><tbody>{ROLES.filter((r) => r !== 'Site Engineer').map((r) => <tr key={r}><td><p className="font-semibold text-[13px]">{r}</p></td>{PERM_MODULES.map((m) => <td key={m.key} className="text-center !px-2">{lab(effective(r, m.key))}</td>)}</tr>)}<tr><td><p className="font-semibold text-[13px]">Site Engineer</p><p className="text-[11px] text-muted">Mobile app only</p></td><td colSpan={PERM_MODULES.length} className="text-center text-xs text-muted">Daily work entry, expenses, attendance and own entries</td></tr></tbody></table></div></Card>
-  )
+function RoleHint() {
+  return <Link to="/common/roles" className="flex items-center gap-3 rounded-2xl border border-brand-100 bg-brand-50/60 px-4 py-3 mb-5 text-sm hover:bg-brand-50 transition"><ShieldCheck size={18} className="text-brand-600 shrink-0" /><span className="flex-1 text-slate-600">Each user's <b>role</b> decides what they can see and do. To change what a role is allowed to do, open <b className="text-brand-700">Roles &amp; Permissions</b>.</span><span className="font-semibold text-brand-700 whitespace-nowrap">Open →</span></Link>
 }
 const MOD_ICON: Record<string, any> = { crm: TrendingUp, purchase: ShoppingCart, inventory: Boxes, catalog: Package, fab: Factory, project: HardHat, siteexp: Wallet, studio: FileSpreadsheet, accounts: Banknote, hr: Users, reports: BarChart3, dash: LayoutDashboard, settings: Settings }
 const LEVELS = [
