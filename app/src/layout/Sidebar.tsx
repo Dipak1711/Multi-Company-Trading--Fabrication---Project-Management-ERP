@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Handshake, Wrench as WrenchIcon, AlertTriangle, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BarChart3, Bell, BookOpen, Boxes, Briefcase, Building2, CalendarDays, Calculator, CheckCircle2, ChevronDown, ChevronRight, Circle, ClipboardCheck, ClipboardList, Clock, Database, FileSpreadsheet, FileText, FolderOpen, HandCoins, HardHat, History, Landmark, LayoutDashboard, Layers, MapPin, MessageSquare, Package, PackageCheck, PackageMinus, PackagePlus, Phone, Receipt, Ruler, Scale, Settings, ShieldCheck, ShoppingCart, SlidersHorizontal, Tag, Target, TrendingUp, Truck, Undo2, User, Users, Factory, Banknote, Wallet } from 'lucide-react'
+import { ArrowRight, Handshake, Wrench as WrenchIcon, AlertTriangle, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BarChart3, Bell, BookOpen, Boxes, Briefcase, Building2, CalendarDays, Calculator, CheckCircle2, ChevronDown, ChevronRight, Circle, ClipboardCheck, ClipboardList, Clock, Database, FileSpreadsheet, FileText, FolderOpen, HandCoins, HardHat, History, Landmark, LayoutDashboard, Layers, MapPin, MessageSquare, Package, PackageCheck, PackageMinus, PackagePlus, Phone, Receipt, Ruler, Scale, Settings, ShieldCheck, ShoppingCart, SlidersHorizontal, Tag, Target, TrendingUp, Truck, Undo2, User, Users, Factory, Banknote, Wallet } from 'lucide-react'
 import { useApp } from '../lib/domain'
 import { roleMods } from '../lib/perms'
 import { useAlerts } from '../lib/alerts'
 import { cn } from '../lib/utils'
-import { Avatar } from '../components/ui'
+import { fmtDate, moneyShort, today } from '../lib/utils'
 import { NAV, HOME_ICON, matchNav, canSee } from './nav'
 import { Logo } from './Logo'
 
@@ -43,6 +43,39 @@ function Leaf({ to, label, color, onNavigate, badge, indent, tone, icon }: { to:
   )
 }
 
+const Spark = ({ data, color }: { data: number[]; color: string }) => {
+  if (data.length < 2) data = [0, 0]
+  const max = Math.max(1, ...data); const W = 58, H = 24; const pts = data.map((v, i) => [3 + (i / Math.max(1, data.length - 1)) * (W - 6), H - 3 - (v / max) * (H - 7)])
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ')
+  return <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="shrink-0"><path d={`${d} L${W} ${H} L0 ${H}Z`} fill={color} opacity=".12" /><path d={d} fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /><circle cx={pts[pts.length - 1][0]} cy={pts[pts.length - 1][1]} r="2.3" fill={color} /></svg>
+}
+function SidebarPulse() {
+  const app = useApp()
+  const series = (rows: any[], key: (r: any) => number) => [...new Set(rows.map((r) => r.date))].sort().slice(-9).map((d) => rows.filter((r) => r.date === d).reduce((s, r) => s + (Number(key(r)) || 0), 0))
+  const latest = (rows: any[]) => rows.map((r) => r.date).sort().pop() as string | undefined
+  const make = (rows: any[], key: (r: any) => number) => { const l = latest(rows); return { s: series(rows, key), v: l ? rows.filter((r) => r.date === l).reduce((s, r) => s + (Number(key(r)) || 0), 0) : 0, l } }
+  const inv = make(app.scoped('invoices').filter((i) => !i.intercompany), (r) => r.subtotal), prod = make(app.scoped('productionEntries'), (r) => r.producedQty), site = make(app.scoped('siteReports'), (r) => r.metersToday)
+  const when = (l?: string) => (!l ? 'No activity' : l === today() ? 'Today' : fmtDate(l).slice(0, 6))
+  const rows = [
+    { to: '/trading/dashboard', icon: TrendingUp, c: '#2850DD', label: 'Sales billed', value: moneyShort(inv.v), when: when(inv.l), s: inv.s },
+    { to: '/fabrication/dashboard', icon: Factory, c: '#D97706', label: 'Units produced', value: `${prod.v.toLocaleString('en-IN')} units`, when: when(prod.l), s: prod.s },
+    { to: '/projects/dashboard', icon: HardHat, c: '#0D9488', label: 'Pipeline laid', value: `${site.v.toLocaleString('en-IN')} m`, when: when(site.l), s: site.s },
+  ]
+  return (
+    <div className="p-3 shrink-0">
+      <div className="rounded-2xl bg-white border border-slate-200 shadow-soft p-3">
+        <div className="flex items-center justify-between px-1 pb-2"><p className="text-[12px] font-bold text-ink flex items-center gap-1.5"><span className="relative flex size-2"><span className="absolute inline-flex size-full rounded-full bg-emerald-400 opacity-70 animate-ping" /><span className="relative inline-flex size-2 rounded-full bg-emerald-500" /></span>Latest activity</p><span className="text-[10.5px] font-semibold text-slate-400">recent trend</span></div>
+        <div className="space-y-1">{rows.map((r) => (
+          <Link key={r.label} to={r.to} className="group flex items-center gap-2.5 rounded-xl px-1.5 py-1.5 hover:bg-slate-50 transition">
+            <span className="size-8 rounded-lg grid place-items-center shrink-0" style={{ background: r.c + '18', color: r.c }}><r.icon size={16} /></span>
+            <span className="flex-1 min-w-0 leading-tight"><span className="block text-[10.5px] font-semibold text-slate-400">{r.label} · {r.when}</span><span className="block text-[13.5px] font-bold text-ink truncate">{r.value}</span></span>
+            <Spark data={r.s} color={r.c} />
+          </Link>))}</div>
+      </div>
+    </div>
+  )
+}
+
 export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const app = useApp(); const loc = useLocation(); const alerts = useAlerts()
   const badges: Record<string, number> = Object.fromEntries(alerts.map((a) => [a.to, a.count]))
@@ -57,7 +90,7 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <div className="px-5 h-[76px] flex items-center shrink-0"><Logo light /></div>
       <nav className="flex-1 overflow-y-auto thin-scroll px-3 pb-4 space-y-1.5">
         <NavLink to="/home" end onClick={onNavigate} className="block">
-          {({ isActive }) => <div className={cn('flex items-center gap-3 rounded-2xl px-2 py-2 transition-all', isActive ? 'bg-white shadow-soft border border-slate-200 text-ink' : 'text-slate-700 hover:bg-white/70')}><span className={cn('size-10 rounded-2xl grid place-items-center border', isActive ? 'bg-gradient-to-br from-gold-400 to-gold-600 text-white border-transparent' : 'bg-white border-slate-200 text-slate-500')}>{HOME_ICON}</span><span className="font-bold text-[14.5px]">Home Dashboard</span></div>}
+          {({ isActive }) => <div className={cn('flex items-center gap-3 rounded-2xl px-2 py-2 transition-all', isActive ? 'bg-white shadow-soft border border-gold-400/50' : 'hover:bg-white/70 border border-transparent')}><span className="size-10 rounded-2xl grid place-items-center text-gold-400 bg-gradient-to-br from-navy-800 to-navy-950 ring-1 ring-gold-500/40 shadow-[0_8px_18px_-8px_rgba(11,27,58,.9)]" style={isActive ? { boxShadow: '0 8px 18px -6px rgba(201,162,75,.65)' } : undefined}>{HOME_ICON}</span><span className="font-bold text-[14.5px] text-ink">Dashboard</span></div>}
         </NavLink>
         {sections.map((s) => {
           const isOpen = openSec === s.id; const isActive = activeSection === s.id
@@ -102,7 +135,7 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           )
         })}
       </nav>
-      <div className="p-3 shrink-0"><div className="rounded-2xl bg-white border border-slate-200 shadow-soft p-3 flex items-center gap-3"><Avatar name={app.user?.name || 'U'} size={38} /><div className="min-w-0 flex-1"><p className="text-[13px] font-bold truncate">{app.user?.name}</p><p className="text-[11px] text-slate-400 truncate">{app.role}</p></div></div></div>
+      <SidebarPulse />
     </div>
   )
 }

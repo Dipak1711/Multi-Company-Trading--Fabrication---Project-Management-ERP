@@ -61,7 +61,7 @@ function Notifications() {
 function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const app = useApp(); const nav = useNavigate(); const [q, setQ] = useState(''); const [sel, setSel] = useState(0)
   const mods = roleMods(app.role)
-  const all = [{ path: '/home', label: 'Home Dashboard', group: 'Overview' }, ...FLAT.filter((f) => canSee(f, app.role, mods)).map((f) => ({ path: f.path, label: f.label, group: f.section.short + ' › ' + f.group.label }))]
+  const all = [{ path: '/home', label: 'Dashboard', group: 'Overview' }, ...FLAT.filter((f) => canSee(f, app.role, mods)).map((f) => ({ path: f.path, label: f.label, group: f.section.short + ' › ' + f.group.label }))]
   const res = all.filter((i) => (i.label + ' ' + i.group).toLowerCase().includes(q.toLowerCase())).slice(0, 9)
   useEffect(() => { setSel(0) }, [q]); useEffect(() => { if (open) setQ('') }, [open])
   const go = (p: string) => { nav(p); onClose() }
@@ -80,7 +80,7 @@ export default function Shell() {
   useEffect(() => { const h = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setCmd((c) => !c) } }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h) }, [])
   useEffect(() => { document.getElementById('main-scroll')?.scrollTo({ top: 0 }) }, [loc.pathname])
   const cur = matchNav(loc.pathname); const sec = cur?.section
-  const crumbs: { label: string; to?: string }[] = loc.pathname.startsWith('/home') ? [{ label: 'Home' }] : cur ? [{ label: 'Home', to: '/home' }, { label: sec!.label }, ...(cur.group.path ? [] : [{ label: cur.group.label }]), { label: cur.label }] : []
+  const crumbs: { label: string; to?: string }[] = loc.pathname.startsWith('/home') ? [{ label: 'Dashboard' }] : cur ? [{ label: 'Dashboard', to: '/home' }, { label: sec!.label }, ...(cur.group.path ? [] : [{ label: cur.group.label }]), { label: cur.label }] : []
   return (
     <div className="h-dvh flex bg-surface print-root">
       <aside className="hidden lg:block w-[304px] shrink-0 h-full"><Sidebar /></aside>

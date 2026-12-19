@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Database, Banknote, BarChart3, Boxes, Building2, ClipboardCheck, Factory, FileSpreadsheet, FolderOpen, HardHat, Home, LayoutDashboard, Layers, Package, Settings, ShieldCheck, ShoppingCart, TrendingUp, Users, Wallet, Wrench } from 'lucide-react'
+import { Gauge, Database, Banknote, BarChart3, Boxes, Building2, ClipboardCheck, Factory, FileSpreadsheet, FolderOpen, HardHat, Home, LayoutDashboard, Layers, Package, Settings, ShieldCheck, ShoppingCart, TrendingUp, Users, Wallet, Wrench } from 'lucide-react'
 
 export type NavItem = { path: string; label: string; roles?: string[] }
 export type NavGroup = { id: string; label: string; icon: ReactNode; modules: string[]; path?: string; items?: NavItem[]; roles?: string[] }
@@ -47,7 +47,7 @@ export const NAV: NavSection[] = [
     { id: 's-gen', label: 'General Settings', icon: <Settings size={16} />, modules: ['settings'], path: '/common/settings' },
   ] },
 ]
-export const HOME_ICON = <Home size={18} />
+export const HOME_ICON = <Gauge size={20} strokeWidth={2} />
 export const ICONS = { Layers }
 
 export type Flat = { path: string; label: string; section: NavSection; group: NavGroup; modules: string[]; roles?: string[] }
