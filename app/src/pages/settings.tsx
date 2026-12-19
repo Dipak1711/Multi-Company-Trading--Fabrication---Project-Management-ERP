@@ -1,11 +1,13 @@
 import { usePerm } from '../lib/perms'
 import { Fragment, useMemo, useRef, useState } from 'react'
-import { motion } from 'framer-motion'
-import { TrendingUp, ShoppingCart, Boxes, Package, Factory, HardHat, Wallet, FileSpreadsheet, Banknote, BarChart3, LayoutDashboard, Settings, Lock, AlertTriangle, Building2, Check, Database, Download, FileJson, HardDrive, History, ShieldCheck, Trash2, Upload, Users } from 'lucide-react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { ChevronDown, TrendingUp, ShoppingCart, Boxes, Package, Factory, HardHat, Wallet, FileSpreadsheet, Banknote, BarChart3, LayoutDashboard, Settings, Lock, AlertTriangle, Building2, Check, Database, Download, FileJson, HardDrive, History, ShieldCheck, Trash2, Upload, Users } from 'lucide-react'
 import { db, COLLECTIONS, toast, confirmDialog, getSession, setSession } from '../lib/store'
 import { useApp, ROLES, ROLE_BLURB } from '../lib/domain'
 import { ACTIONS, PERM_MODULES, effective, isCustom, resetRole, setPerm } from '../lib/perms'
 import { Link } from 'react-router-dom'
+import { LISTS, getList, isEdited, listDef, resetList, setList } from '../lib/lists'
+import { ListChecks, ArrowUp, ArrowDown, Pencil, Plus, X } from 'lucide-react'
 import { cn, download, fmtDateTime, num } from '../lib/utils'
 import { Avatar, Badge, Button, Card, CardHeader, Empty, Modal, PageHeader, Progress, StatCard } from '../components/ui'
 import { CrudPage, type CrudConfig } from '../components/Crud'
@@ -52,6 +54,73 @@ export function BackupRestore() {
           <div className="grid grid-cols-2 gap-3 text-sm mb-4"><div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-muted">Backup taken</p><p className="font-semibold">{fmtDateTime(pending.json.exportedAt)}</p></div><div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-muted">Exported by</p><p className="font-semibold">{pending.json.exportedBy || '—'}</p></div></div>
           <p className="text-xs font-bold uppercase tracking-wider text-muted mb-2">Contains</p><div className="flex flex-wrap gap-2">{Object.entries(pending.json.data).filter(([, v]: any) => v?.length).map(([k, v]: any) => <span key={k} className="text-xs font-semibold bg-brand-50 text-brand-700 rounded-lg px-2.5 py-1">{k} · {num(v.length)}</span>)}</div></div>}
       </Modal>
+    </div>
+  )
+}
+
+
+const GROUP_STYLE: Record<string, { icon: any; c: string; tint: string }> = {
+  'Sales & CRM': { icon: TrendingUp, c: '#059669', tint: 'bg-emerald-100 text-emerald-600' }, Purchase: { icon: ShoppingCart, c: '#D97706', tint: 'bg-amber-100 text-amber-700' }, Inventory: { icon: Boxes, c: '#7C3AED', tint: 'bg-violet-100 text-violet-600' }, Fabrication: { icon: Factory, c: '#EA580C', tint: 'bg-orange-100 text-orange-700' },
+  Projects: { icon: HardHat, c: '#0D9488', tint: 'bg-teal-100 text-teal-600' }, 'Site expenses': { icon: Wallet, c: '#E11D48', tint: 'bg-rose-100 text-rose-600' }, Accounts: { icon: Banknote, c: '#2563EB', tint: 'bg-blue-100 text-blue-600' }, HR: { icon: Users, c: '#0284C7', tint: 'bg-sky-100 text-sky-600' },
+}
+export function DropdownLists() {
+  const app = useApp(); const perm = usePerm('settings'); const [key, setKey] = useState(LISTS[0].key); const [openG, setOpenG] = useState<Record<string, boolean>>({ [LISTS[0].group]: true }); const [q, setQ] = useState(''); const [add, setAdd] = useState(''); const [editing, setEditing] = useState<number | null>(null); const [txt, setTxt] = useState('')
+  void app.d.dropdowns
+  const def = listDef(key); const items = getList(key); const edited = isEdited(key); const canEdit = perm.e
+  const locked = (v: string) => def.addOnly ? def.defaults.includes(v) : !!def.locked?.includes(v)
+  const groups = [...new Set(LISTS.map((l) => l.group))]
+  const save = (arr: string[]) => setList(key, arr)
+  const addItem = () => { const v = add.trim(); if (!v) return toast.error('Type the new option first'); if (items.some((i) => i.toLowerCase() === v.toLowerCase())) return toast.error(`"${v}" is already in this list`); save([...items, v]); setAdd(''); toast.success('Option added') }
+  const rename = (i: number) => { const v = txt.trim(); if (!v) return toast.error('Name cannot be empty'); if (items.some((x, j) => j !== i && x.toLowerCase() === v.toLowerCase())) return toast.error(`"${v}" already exists`); const arr = [...items]; arr[i] = v; save(arr); setEditing(null); toast.success('Option renamed — existing records keep their old value') }
+  const move = (i: number, d: number) => { const j = i + d; if (j < 0 || j >= items.length) return; const arr = [...items];[arr[i], arr[j]] = [arr[j], arr[i]]; save(arr) }
+  const remove = async (i: number) => { if (items.length <= 1) return toast.error('A dropdown needs at least one option'); if (!(await confirmDialog({ title: `Delete "${items[i]}"?`, message: 'It will no longer appear in the dropdown. Existing records that already use it are not changed.', confirmText: 'Delete', danger: true }))) return; save(items.filter((_, j) => j !== i)); toast.success('Option deleted') }
+  const reset = async () => { if (!(await confirmDialog({ title: `Reset "${def.label}"?`, message: 'The list returns to its original options. Any options you added will be removed from the dropdown.', confirmText: 'Reset list' }))) return; resetList(key); toast.success('List reset to default') }
+  return (
+    <div className="max-w-6xl">
+      <PageHeader title="Dropdown Lists" icon={<ListChecks size={22} />} subtitle="Add, rename, reorder or delete the options that appear in dropdowns across the app" />
+      {!canEdit && <div className="flex items-center gap-2.5 rounded-2xl px-4 py-3 mb-5 text-sm border bg-amber-50/70 border-amber-200 text-amber-800"><Lock size={16} />You can view these lists but only users with Settings edit permission can change them.</div>}
+      <div className="grid lg:grid-cols-[300px_1fr] gap-5 items-start">
+        <Card className="overflow-hidden lg:sticky lg:top-0">
+          <div className="p-3 border-b border-line"><input className="input !py-2.5 !text-[13px] bg-slate-50 border-transparent focus:bg-white" placeholder="Search dropdowns…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <div className="max-h-[600px] overflow-y-auto thin-scroll p-3 space-y-2.5">{groups.map((g) => { const all = LISTS.filter((l) => l.group === g); const ls = all.filter((l) => !q || l.label.toLowerCase().includes(q.toLowerCase()) || l.used.toLowerCase().includes(q.toLowerCase())); if (!ls.length) return null; const isOpen = !!q || openG[g]; const hasSel = ls.some((l) => l.key === key); const st = GROUP_STYLE[g] || { icon: ListChecks, c: '#475569', tint: 'bg-slate-100 text-slate-600' }; const GI = st.icon; return (
+            <div key={g} className={cn('rounded-2xl border border-line overflow-hidden transition-shadow', isOpen ? 'bg-white shadow-soft' : 'bg-white/70 hover:bg-white')} style={{ borderColor: isOpen || hasSel ? st.c + '55' : undefined }}>
+              <button onClick={() => setOpenG((o) => ({ ...o, [g]: !o[g] }))} className="w-full flex items-center gap-3 px-3.5 py-3 text-left transition" style={isOpen ? { background: st.c + '0f' } : undefined}>
+                <span className={cn('size-10 rounded-xl grid place-items-center shrink-0', st.tint)}><GI size={19} /></span>
+                <span className="flex-1 min-w-0"><span className="block text-[14px] font-bold text-ink leading-tight">{g}</span><span className="block text-[11.5px] text-muted mt-0.5">{all.length} dropdown{all.length > 1 ? 's' : ''}</span></span>
+                {hasSel && !isOpen && <span className="size-2 rounded-full" style={{ background: st.c }} />}
+                <span className={cn('size-7 rounded-full grid place-items-center transition-colors', isOpen ? 'text-white' : 'bg-slate-100 text-slate-500')} style={isOpen ? { background: st.c } : undefined}><ChevronDown size={15} className={cn('transition-transform duration-300', isOpen && 'rotate-180')} /></span>
+              </button>
+              <AnimatePresence initial={false}>{isOpen && (
+                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22 }} className="overflow-hidden">
+                  <div className="p-2 pt-1.5 space-y-1 border-t border-line/70">{ls.map((l) => { const on = l.key === key; return (
+                    <button key={l.key} onClick={() => { setKey(l.key); setEditing(null); setAdd('') }} className={cn('w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all', on ? 'text-white' : 'text-slate-700 hover:bg-slate-50')} style={on ? { background: `linear-gradient(100deg, ${st.c}, ${st.c}cc)`, boxShadow: `0 8px 18px -8px ${st.c}` } : undefined}>
+                      <span className={cn('size-8 rounded-lg grid place-items-center shrink-0', on ? 'bg-white/25 text-white' : st.tint)}><ListChecks size={15} /></span>
+                      <span className="flex-1 min-w-0"><span className={cn('block text-[13px] truncate', on ? 'font-bold' : 'font-semibold')}>{l.label}</span></span>
+                      {isEdited(l.key) && <span className={cn('size-1.5 rounded-full shrink-0', on ? 'bg-white' : 'bg-violet-500')} title="Customised" />}
+                      <span className={cn('min-w-6 h-6 px-1.5 rounded-full grid place-items-center text-[11px] font-bold shrink-0 border', on ? 'bg-white/25 border-white/30 text-white' : 'bg-white border-slate-200 text-slate-600')}>{getList(l.key).length}</span>
+                    </button>) })}</div>
+                </motion.div>)}</AnimatePresence>
+            </div>) })}</div>
+        </Card>
+        <Card className="overflow-hidden">
+          <div className="px-6 py-5 border-b border-line flex flex-wrap items-start gap-3"><div className="flex-1 min-w-0"><h2 className="font-display font-bold text-[19px]">{def.label}</h2><p className="text-xs text-muted mt-1">Used in: <b className="text-slate-600">{def.used}</b></p>{def.note && <p className="text-xs text-amber-700 mt-2 flex items-start gap-1.5"><Lock size={12} className="mt-0.5 shrink-0" />{def.note}</p>}</div>{edited && <Badge tone="violet" dot={false}>Customised</Badge>}{canEdit && edited && <Button variant="outline" size="sm" onClick={reset}>Reset to default</Button>}</div>
+          <div className="p-5 space-y-2">
+            {items.map((it, i) => (
+              <div key={it + i} className="group flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 hover:border-brand-200 transition">
+                <span className="size-6 rounded-md bg-slate-100 text-[11px] font-bold text-slate-500 grid place-items-center shrink-0">{i + 1}</span>
+                {editing === i ? <input autoFocus className="input !py-1.5 flex-1" value={txt} onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') rename(i); if (e.key === 'Escape') setEditing(null) }} /> : <span className="flex-1 text-[14px] font-medium truncate">{it}</span>}
+                {locked(it) && <span title="Built-in option used by calculations" className="text-slate-400"><Lock size={14} /></span>}
+                {canEdit && (editing === i ? <><Button size="sm" onClick={() => rename(i)}>Save</Button><Button size="sm" variant="ghost" onClick={() => setEditing(null)}>Cancel</Button></> : <div className="flex items-center gap-1">
+                  <button disabled={i === 0} onClick={() => move(i, -1)} title="Move up" className="size-8 rounded-lg grid place-items-center text-slate-400 hover:bg-slate-100 disabled:opacity-25"><ArrowUp size={15} /></button>
+                  <button disabled={i === items.length - 1} onClick={() => move(i, 1)} title="Move down" className="size-8 rounded-lg grid place-items-center text-slate-400 hover:bg-slate-100 disabled:opacity-25"><ArrowDown size={15} /></button>
+                  {!locked(it) && <><button onClick={() => { setEditing(i); setTxt(it) }} title="Rename" className="size-8 rounded-lg grid place-items-center bg-brand-50 text-brand-600 hover:bg-brand-100"><Pencil size={14} /></button><button onClick={() => remove(i)} title="Delete" className="size-8 rounded-lg grid place-items-center bg-rose-50 text-rose-500 hover:bg-rose-100"><Trash2 size={14} /></button></>}
+                </div>)}
+              </div>))}
+            {canEdit && <div className="flex gap-2 pt-3 mt-2 border-t border-dashed border-line"><input className="input flex-1" placeholder={`Add a new option to “${def.label}”…`} value={add} onChange={(e) => setAdd(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addItem()} /><Button icon={<Plus size={16} />} onClick={addItem}>Add option</Button></div>}
+          </div>
+          <div className="px-6 py-3.5 bg-slate-50/80 border-t border-line text-xs text-muted">Changes apply immediately to forms and filters. Renaming or deleting an option does not change records that already use it.</div>
+        </Card>
+      </div>
     </div>
   )
 }

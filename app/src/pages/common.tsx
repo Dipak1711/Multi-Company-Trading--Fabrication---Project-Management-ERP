@@ -1,4 +1,5 @@
 import { effective } from '../lib/perms'
+import { getList } from '../lib/lists'
 import { useEffect, useState } from 'react'
 import { Download, IndianRupee } from 'lucide-react'
 import { db, toast, type Rec } from '../lib/store'
@@ -42,7 +43,7 @@ export function PayHost() {
         <div className="col-span-2 rounded-2xl bg-slate-50 p-4 flex justify-between text-sm"><span>Invoice total <b>{money(o.doc.amount)}</b></span><span>Paid <b className="text-emerald-600">{money(st.paid)}</b></span><span>Balance <b className="text-rose-600">{money(st.bal)}</b></span></div>
         <FieldWrap label="Amount" required><input className="input" type="number" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></FieldWrap>
         <FieldWrap label="Date"><input className="input" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></FieldWrap>
-        <FieldWrap label="Payment mode"><select className="input" value={f.mode} onChange={(e) => setF({ ...f, mode: e.target.value })}>{['NEFT', 'RTGS', 'UPI', 'Cheque', 'Cash'].map((x) => <option key={x}>{x}</option>)}</select></FieldWrap>
+        <FieldWrap label="Payment mode"><select className="input" value={f.mode} onChange={(e) => setF({ ...f, mode: e.target.value })}>{getList('bankMode').map((x) => <option key={x}>{x}</option>)}</select></FieldWrap>
         <FieldWrap label="Bank / Cash account"><select className="input" value={f.bankId} onChange={(e) => setF({ ...f, bankId: e.target.value })}>{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></FieldWrap>
         <FieldWrap label="Reference / UTR" className="col-span-2"><input className="input" value={f.refNo} onChange={(e) => setF({ ...f, refNo: e.target.value })} placeholder="Cheque no. / UTR" /></FieldWrap>
       </div>

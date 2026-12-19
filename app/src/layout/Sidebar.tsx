@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowRight, Handshake, Wrench as WrenchIcon, AlertTriangle, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BarChart3, Bell, BookOpen, Boxes, Briefcase, Building2, CalendarDays, Calculator, CheckCircle2, ChevronDown, ChevronRight, Circle, ClipboardCheck, ClipboardList, Clock, Database, FileSpreadsheet, FileText, FolderOpen, HandCoins, HardHat, History, Landmark, LayoutDashboard, Layers, MapPin, MessageSquare, Package, PackageCheck, PackageMinus, PackagePlus, Phone, Receipt, Ruler, Scale, Settings, ShieldCheck, ShoppingCart, SlidersHorizontal, Tag, Target, TrendingUp, Truck, Undo2, User, Users, Factory, Banknote, Wallet } from 'lucide-react'
+import { ListChecks, ArrowRight, Handshake, Wrench as WrenchIcon, AlertTriangle, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BarChart3, Bell, BookOpen, Boxes, Briefcase, Building2, CalendarDays, Calculator, CheckCircle2, ChevronDown, ChevronRight, Circle, ClipboardCheck, ClipboardList, Clock, Database, FileSpreadsheet, FileText, FolderOpen, HandCoins, HardHat, History, Landmark, LayoutDashboard, Layers, MapPin, MessageSquare, Package, PackageCheck, PackageMinus, PackagePlus, Phone, Receipt, Ruler, Scale, Settings, ShieldCheck, ShoppingCart, SlidersHorizontal, Tag, Target, TrendingUp, Truck, Undo2, User, Users, Factory, Banknote, Wallet } from 'lucide-react'
 import { useApp } from '../lib/domain'
 import { roleMods } from '../lib/perms'
 import { useAlerts } from '../lib/alerts'
@@ -22,7 +22,7 @@ const GS: Record<string, [any, string]> = {
   't-dash': [LayoutDashboard, 'blue'], 't-crm': [Handshake, 'emerald'], 't-purchase': [ShoppingCart, 'amber'], 't-inv': [Boxes, 'violet'], 't-rep': [BarChart3, 'orange'],
   'f-dash': [LayoutDashboard, 'orange'], 'f-prod': [Package, 'amber'], 'f-raw': [Boxes, 'teal'], 'f-production': [Factory, 'rose'], 'f-qc': [ShieldCheck, 'emerald'], 'f-rep': [BarChart3, 'violet'],
   'p-dash': [LayoutDashboard, 'teal'], 'p-proj': [HardHat, 'blue'], 'p-wo': [ClipboardCheck, 'violet'], 'p-site': [WrenchIcon, 'amber'], 'p-daily': [ClipboardList, 'emerald'], 'p-exp': [Wallet, 'rose'], 'p-rep': [BarChart3, 'orange'],
-  's-org': [Building2, 'blue'], 's-data': [Database, 'teal'], 's-gen': [Settings, 'slate'], 'c-acc': [Banknote, 'emerald'], 'c-hr': [Users, 'blue'], 'c-studio': [FileSpreadsheet, 'teal'], 'c-rep': [FolderOpen, 'amber'],
+  's-org': [Building2, 'blue'], 's-data': [Database, 'teal'], 's-lists': [ListChecks, 'violet'], 's-gen': [Settings, 'slate'], 'c-acc': [Banknote, 'emerald'], 'c-hr': [Users, 'blue'], 'c-studio': [FileSpreadsheet, 'teal'], 'c-rep': [FolderOpen, 'amber'],
 }
 const iconFor = (label: string) => RULES.find(([r]) => r.test(label))?.[1] || Circle
 const toneFor = (label: string) => TONES[[...label].reduce((a, c) => a + c.charCodeAt(0), 0) % TONES.length]

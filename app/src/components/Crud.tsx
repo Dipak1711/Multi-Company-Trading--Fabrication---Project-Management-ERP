@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { resolveOptions } from '../lib/lists'
 import { useSearchParams } from 'react-router-dom'
 import { FormPage, FormSection } from './FormPage'
 import { ListChecks, Paperclip, StickyNote } from 'lucide-react'
@@ -69,7 +70,7 @@ export function DataTable({ columns, rows, app, pageSize = 12, onRowClick, rowAc
           <div className="relative flex-1 min-w-[220px] max-w-sm"><Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" /><input value={q} onChange={(e) => { setQ(e.target.value); setPage(0) }} placeholder="Search anything…" className="input !pl-10 !pr-9 !py-2.5 bg-slate-50 border-transparent focus:bg-white" />{q && <button onClick={() => setQ('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 size-6 rounded-full grid place-items-center text-slate-400 hover:bg-slate-200"><XIcon size={13} /></button>}</div>
           {others?.map((f) => { const on = !!fv[f.key]; return (
             <div key={f.key} className="relative"><Filter size={13} className={cn('absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none', on ? 'text-brand-600' : 'text-slate-400')} />
-              <select className={cn('h-10 pl-8 pr-8 rounded-xl border text-[13px] font-semibold appearance-none outline-none cursor-pointer transition', on ? 'bg-brand-50 border-brand-300 text-brand-700' : 'bg-white border-line text-slate-600 hover:border-brand-200')} value={fv[f.key] || ''} onChange={(e) => { setFv({ ...fv, [f.key]: e.target.value }); setPage(0) }}><option value="">{f.label}: All</option>{f.options.map((o) => <option key={o} value={o}>{o}</option>)}</select>
+              <select className={cn('h-10 pl-8 pr-8 rounded-xl border text-[13px] font-semibold appearance-none outline-none cursor-pointer transition', on ? 'bg-brand-50 border-brand-300 text-brand-700' : 'bg-white border-line text-slate-600 hover:border-brand-200')} value={fv[f.key] || ''} onChange={(e) => { setFv({ ...fv, [f.key]: e.target.value }); setPage(0) }}><option value="">{f.label}: All</option>{resolveOptions(f.options).map((o) => <option key={o} value={o}>{o}</option>)}</select>
               <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" /></div>) })}
           {(activeCount > 0 || q) && <button onClick={() => { setFv({}); setQ(''); setPage(0) }} className="h-10 px-3 rounded-xl text-[13px] font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-1.5"><XIcon size={14} />Clear filters</button>}
           <div className="ml-auto flex items-center gap-2.5"><span className="text-[12.5px] text-muted hidden md:block"><b className="text-ink">{filtered.length}</b> {filtered.length === 1 ? 'record' : 'records'}</span>{toolbar}<Button variant="outline" size="sm" icon={<Download size={15} />} onClick={doExport}>Excel</Button></div>

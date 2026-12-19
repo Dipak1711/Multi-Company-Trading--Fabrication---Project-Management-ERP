@@ -1,4 +1,7 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { Check, ChevronDown, Search as SearchIcon } from 'lucide-react'
+import { resolveOptions } from '../lib/lists'
 import { Camera, FileText, ImagePlus, Plus, Trash2, Upload, X } from 'lucide-react'
 import { cn, money, uid } from '../lib/utils'
 import { compressImage } from '../lib/exporter'
@@ -26,6 +29,41 @@ export function FieldWrap({ label, required, error, hint, children, className }:
       {children}
       {error ? <p className="text-xs text-rose-600 mt-1.5 font-medium">{error}</p> : hint ? <p className="text-xs text-muted mt-1.5">{hint}</p> : null}
     </div>
+  )
+}
+
+
+/* ------------------------------------------------- searchable dropdown */
+export type SOpt = { value: string; label: string; sub?: string }
+export function SearchSelect({ value, onChange, options, placeholder = 'Select…', disabled, error, compact }: { value: string; onChange: (v: string) => void; options: SOpt[]; placeholder?: string; disabled?: boolean; error?: boolean; compact?: boolean }) {
+  const [open, setOpen] = useState(false); const [q, setQ] = useState(''); const [hi, setHi] = useState(0); const [pos, setPos] = useState({ x: 0, y: 0, w: 300, up: false }); const btn = useRef<HTMLButtonElement>(null)
+  const cur = options.find((o) => o.value === value)
+  const list = useMemo(() => { const t = q.trim().toLowerCase(); return t ? options.filter((o) => (o.label + ' ' + (o.sub || '')).toLowerCase().includes(t)) : options }, [q, options])
+  const openIt = () => { if (disabled) return; const r = btn.current!.getBoundingClientRect(); const up = r.bottom + 340 > window.innerHeight && r.top > 340; setPos({ x: r.left, y: up ? r.top - 6 : r.bottom + 6, w: Math.max(r.width, 280), up }); setQ(''); setHi(Math.max(0, options.findIndex((o) => o.value === value))); setOpen(true) }
+  const pick = (v: string) => { onChange(v); setOpen(false) }
+  useEffect(() => { if (!open) return; const h = () => setOpen(false); window.addEventListener('resize', h); window.addEventListener('scroll', h, true); return () => { window.removeEventListener('resize', h); window.removeEventListener('scroll', h, true) } }, [open])
+  useEffect(() => { document.getElementById('ss-active')?.scrollIntoView({ block: 'nearest' }) }, [hi, open])
+  return (
+    <>
+      <button type="button" ref={btn} disabled={disabled} onClick={() => (open ? setOpen(false) : openIt())} className={cn('input flex items-center gap-2 text-left', compact && '!py-2', error && 'err', disabled && 'opacity-60 cursor-not-allowed', open && '!border-brand-500 shadow-[0_0_0_4px_rgba(58,103,242,.12)]')}>
+        <span className={cn('flex-1 truncate', !cur && 'text-slate-400')}>{cur ? cur.label : placeholder}</span><ChevronDown size={16} className={cn('text-slate-400 shrink-0 transition-transform', open && 'rotate-180')} />
+      </button>
+      {open && createPortal(
+        <>
+          <div className="fixed inset-0 z-[90]" onClick={() => setOpen(false)} />
+          <div style={{ position: 'fixed', left: pos.x, top: pos.y, width: pos.w, transform: pos.up ? 'translateY(-100%)' : undefined }} className="z-[91] bg-white rounded-2xl border border-line shadow-lift overflow-hidden">
+            <div className="p-2.5 border-b border-line relative"><SearchIcon size={15} className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-400" /><input autoFocus value={q} onChange={(e) => { setQ(e.target.value); setHi(0) }} placeholder={`Search ${options.length} options…`} className="input !pl-9 !py-2 !text-[13px]" onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => Math.min(list.length - 1, h + 1)) } else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(0, h - 1)) } else if (e.key === 'Enter') { e.preventDefault(); if (list[hi]) pick(list[hi].value) } else if (e.key === 'Escape') setOpen(false) }} /></div>
+            <div className="max-h-[280px] overflow-y-auto thin-scroll p-1.5">
+              {list.map((o, i) => (
+                <button type="button" key={o.value} id={i === hi ? 'ss-active' : undefined} onMouseEnter={() => setHi(i)} onClick={() => pick(o.value)} className={cn('w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-[13px] transition', i === hi ? 'bg-brand-50 text-brand-800' : 'text-slate-700', o.value === value && 'font-semibold')}>
+                  <span className="flex-1 min-w-0"><span className="block truncate">{o.label}</span>{o.sub && <span className="block text-[11px] text-muted truncate">{o.sub}</span>}</span>{o.value === value && <Check size={15} className="text-brand-600 shrink-0" />}
+                </button>))}
+              {!list.length && <p className="text-center text-sm text-muted py-8">No match for “{q}”</p>}
+            </div>
+            {value && <button type="button" onClick={() => pick('')} className="w-full text-xs font-semibold text-slate-500 hover:text-rose-600 py-2 border-t border-line">Clear selection</button>}
+          </div>
+        </>, document.body)}
+    </>
   )
 }
 
@@ -79,7 +117,7 @@ export function Thumbs({ files = [] }: { files?: FileItem[] }) {
 
 /* ---------------------------------------------------------- lines editor */
 export function LinesEditor({ value = [], onChange, gstPct = 18, cfg, companyId, error }: { value: any[]; onChange: (v: any[]) => void; gstPct?: number; cfg?: FieldDef['lines']; companyId?: string; error?: string }) {
-  const d = useDB(); const items = d.items
+  const d = useDB(); const items = d.items; const itemOpts = useMemo(() => items.map((it) => ({ value: it.id, label: it.name, sub: [it.brand, it.unit].filter(Boolean).join(' · ') })), [items])
   const set = (i: number, p: any) => onChange(value.map((l, j) => (j === i ? { ...l, ...p } : l)))
   const pickItem = (i: number, id: string) => { const it = items.find((x) => x.id === id); set(i, it ? { itemId: id, desc: it.name, unit: it.unit, rate: cfg?.rateKey ? it[cfg.rateKey] : value[i].rate } : { itemId: '' }) }
   const t = docTotals(value, gstPct)
@@ -90,10 +128,7 @@ export function LinesEditor({ value = [], onChange, gstPct = 18, cfg, companyId,
         {value.map((l, i) => (
           <div key={i} className="grid grid-cols-2 sm:grid-cols-[1fr_84px_100px_110px_32px] gap-2 items-start bg-white sm:bg-transparent p-2.5 sm:p-0 rounded-xl border sm:border-0 border-line">
             <div className="col-span-2 sm:col-span-1 space-y-1.5">
-              <select className="input !py-2" value={l.itemId || ''} onChange={(e) => pickItem(i, e.target.value)}>
-                <option value="">{cfg?.itemOnly ? 'Select item…' : 'Custom / select item…'}</option>
-                {items.map((it) => <option key={it.id} value={it.id}>{it.name}</option>)}
-              </select>
+              <SearchSelect compact value={l.itemId || ''} onChange={(x) => pickItem(i, x)} placeholder={cfg?.itemOnly ? 'Select item…' : 'Custom / select item…'} options={itemOpts} />
               {!cfg?.itemOnly && !l.itemId && <input className="input !py-2" placeholder="Description" value={l.desc || ''} onChange={(e) => set(i, { desc: e.target.value })} />}
               {l.itemId && cfg?.showStock && companyId && <p className="text-[11px] text-muted pl-1">In stock: <b className="text-ink">{stockOf(companyId, l.itemId)} {l.unit}</b></p>}
             </div>
@@ -125,10 +160,10 @@ export function FormBody({ fields, values, setValues, errors, companyId, refRows
         const full = f.type === 'lines' || f.type === 'textarea' || f.type === 'files'; const span = full ? (cols === 3 ? 'sm:col-span-2 xl:col-span-3' : 'sm:col-span-2') : f.span === 2 ? 'sm:col-span-2' : ''
         let ctl: ReactNode
         switch (f.type) {
-          case 'select': ctl = <select className={cn('input', err && 'err')} value={v} disabled={ro} onChange={(e) => upd(f, e.target.value)}><option value="">Select…</option>{f.options?.map((o) => <option key={optVal(o)} value={optVal(o)}>{optLab(o)}</option>)}</select>; break
+          case 'select': { const base = resolveOptions(f.options) as Opt[]; const opts = v && !base.some((o) => optVal(o) === v) ? [...base, String(v)] : base; ctl = <select className={cn('input', err && 'err')} value={v} disabled={ro} onChange={(e) => upd(f, e.target.value)}><option value="">Select…</option>{opts.map((o) => <option key={optVal(o)} value={optVal(o)}>{optLab(o)}</option>)}</select>; break }
           case 'ref': {
             const rows = refRows ? refRows(f, values) : (d[f.ref!.col] || [])
-            ctl = <select className={cn('input', err && 'err')} value={v} disabled={ro} onChange={(e) => upd(f, e.target.value)}><option value="">Select…</option>{rows.map((r) => <option key={r.id} value={r.id}>{f.ref!.label ? f.ref!.label(r) : r.name}</option>)}</select>; break
+            const ropts = rows.map((r) => ({ value: r.id, label: f.ref!.label ? f.ref!.label(r) : r.name })); ctl = ropts.length > 6 ? <SearchSelect value={v} onChange={(x) => upd(f, x)} options={ropts} disabled={ro} error={!!err} /> : <select className={cn('input', err && 'err')} value={v} disabled={ro} onChange={(e) => upd(f, e.target.value)}><option value="">Select…</option>{ropts.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}</select>; break
           }
           case 'textarea': ctl = <textarea className={cn('input min-h-[84px] resize-y', err && 'err')} value={v} placeholder={f.placeholder} disabled={ro} onChange={(e) => upd(f, e.target.value)} />; break
           case 'checkbox': ctl = <label className="flex items-center gap-2.5 h-[42px] cursor-pointer"><input type="checkbox" className="size-[18px] accent-brand-600" checked={!!values[f.key]} onChange={(e) => upd(f, e.target.checked)} /><span className="text-sm text-slate-600">{f.placeholder || 'Yes'}</span></label>; break

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Gauge, Database, Banknote, BarChart3, Boxes, Building2, ClipboardCheck, Factory, FileSpreadsheet, FolderOpen, HardHat, Home, LayoutDashboard, Layers, Package, Settings, ShieldCheck, ShoppingCart, TrendingUp, Users, Wallet, Wrench } from 'lucide-react'
+import { ListChecks, Gauge, Database, Banknote, BarChart3, Boxes, Building2, ClipboardCheck, Factory, FileSpreadsheet, FolderOpen, HardHat, Home, LayoutDashboard, Layers, Package, Settings, ShieldCheck, ShoppingCart, TrendingUp, Users, Wallet, Wrench } from 'lucide-react'
 
 export type NavItem = { path: string; label: string; roles?: string[] }
 export type NavGroup = { id: string; label: string; icon: ReactNode; modules: string[]; path?: string; items?: NavItem[]; roles?: string[] }
@@ -44,6 +44,7 @@ export const NAV: NavSection[] = [
   { id: 'settings', label: 'Settings', short: 'Settings', tagline: 'Company, users & data', icon: <Settings size={18} />, c1: '#475569', c2: '#1E293B', groups: [
     { id: 's-org', label: 'Company & Users', icon: <Building2 size={16} />, modules: ['settings'], items: [{ path: '/common/companies', label: 'Company Management' }, { path: '/common/users', label: 'User Management' }, { path: '/common/roles', label: 'Roles & Permissions' }] },
     { id: 's-data', label: 'Backup & Restore', icon: <Database size={16} />, modules: ['settings'], path: '/common/backup' },
+    { id: 's-lists', label: 'Dropdown Lists', icon: <ListChecks size={16} />, modules: ['settings'], path: '/common/dropdowns' },
     { id: 's-gen', label: 'General Settings', icon: <Settings size={16} />, modules: ['settings'], path: '/common/settings' },
   ] },
 ]
