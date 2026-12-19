@@ -81,3 +81,5 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size
 }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 @keyframes wave{0%,100%{transform:rotate(0)}25%{transform:rotate(18deg)}75%{transform:rotate(-12deg)}}
+
+.tbl tbody tr:hover td.act-cell { background: #f8faff; }

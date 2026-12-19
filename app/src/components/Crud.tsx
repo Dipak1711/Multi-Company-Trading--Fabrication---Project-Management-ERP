@@ -1,4 +1,5 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'
 import { ChevronDown, Filter, X as XIcon, ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, MoreHorizontal, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { db, confirmDialog, toast, type Rec } from '../lib/store'
@@ -87,7 +88,7 @@ export function DataTable({ columns, rows, app, pageSize = 12, onRowClick, rowAc
             {view.map((r, i) => (
               <motion.tr key={r.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 12) * 0.02, duration: 0.3 }} onClick={() => onRowClick?.(r)} className={onRowClick ? 'cursor-pointer' : ''}>
                 {cols.map((c) => <td key={c.key} className={cn(c.align === 'right' && 'text-right', c.className)}>{cellValue(c, r, app)}</td>)}
-                {rowActions && <td className="no-print text-right sticky right-0 bg-white shadow-[-10px_0_10px_-10px_rgba(15,27,51,.12)]" onClick={(e) => e.stopPropagation()}>{rowActions(r)}</td>}
+                {rowActions && <td className="no-print text-right sticky right-0 bg-white act-cell" onClick={(e) => e.stopPropagation()}>{rowActions(r)}</td>}
               </motion.tr>
             ))}
           </tbody>
@@ -105,14 +106,30 @@ export function DataTable({ columns, rows, app, pageSize = 12, onRowClick, rowAc
 }
 
 export function RowMenu({ actions }: { actions: RowAction[] }) {
-  const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState<{ x: number; y: number; up: boolean } | null>(null); const btn = useRef<HTMLButtonElement>(null)
+  const close = () => setPos(null)
+  const toggle = () => {
+    if (pos) return close()
+    const r = btn.current!.getBoundingClientRect(); const h = actions.length * 40 + 16; const up = r.bottom + h > window.innerHeight - 12
+    setPos({ x: Math.max(8, r.right - 208), y: up ? r.top - 6 : r.bottom + 6, up })
+  }
+  useEffect(() => {
+    if (!pos) return
+    const h = () => setPos(null); const k = (e: KeyboardEvent) => e.key === 'Escape' && setPos(null)
+    window.addEventListener('resize', h); window.addEventListener('scroll', h, true); window.addEventListener('keydown', k)
+    return () => { window.removeEventListener('resize', h); window.removeEventListener('scroll', h, true); window.removeEventListener('keydown', k) }
+  }, [pos])
   return (
-    <div className="relative inline-block">
-      <button onClick={() => setOpen(!open)} onBlur={() => setTimeout(() => setOpen(false), 150)} className="size-8 rounded-lg grid place-items-center text-slate-400 hover:bg-slate-100 hover:text-slate-700"><MoreHorizontal size={17} /></button>
-      {open && <motion.div initial={{ opacity: 0, y: -4, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} className="absolute right-0 z-30 mt-1 w-48 bg-white rounded-xl border border-line shadow-lift p-1.5 text-left">
-        {actions.map((a) => <button key={a.label} onMouseDown={(e) => { e.preventDefault(); setOpen(false); a.onClick() }} className={cn('w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium hover:bg-slate-50', a.danger ? 'text-rose-600 hover:bg-rose-50' : 'text-slate-700')}>{a.icon}{a.label}</button>)}
-      </motion.div>}
-    </div>
+    <>
+      <button ref={btn} onClick={toggle} title="More actions" className={cn('size-8 rounded-lg grid place-items-center transition', pos ? 'bg-slate-200 text-slate-700' : 'bg-slate-100 text-slate-500 hover:bg-slate-200')}><MoreHorizontal size={17} /></button>
+      {pos && createPortal(
+        <>
+          <div className="fixed inset-0 z-[90]" onClick={close} onContextMenu={(e) => { e.preventDefault(); close() }} />
+          <motion.div initial={{ opacity: 0, y: pos.up ? 6 : -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.14 }} style={{ position: 'fixed', left: pos.x, top: pos.y, width: 208, transform: pos.up ? 'translateY(-100%)' : undefined }} className="z-[91] bg-white rounded-xl border border-line shadow-lift p-1.5 text-left">
+            {actions.map((a) => <button key={a.label} onClick={() => { close(); a.onClick() }} className={cn('w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[13px] font-semibold transition', a.danger ? 'text-rose-600 hover:bg-rose-50' : 'text-slate-700 hover:bg-brand-50 hover:text-brand-700')}>{a.icon}<span className="truncate">{a.label}</span></button>)}
+          </motion.div>
+        </>, document.body)}
+    </>
   )
 }
 
@@ -166,11 +183,11 @@ export function CrudPage({ cfg }: { cfg: CrudConfig }) {
       <DataTable columns={columns} rows={rows} app={app} filters={cfg.filters} defaultSort={cfg.defaultSort || { key: 'createdAt', dir: 'desc' }} title={cfg.title} onRowClick={canEditAny ? openEdit : undefined}
         empty={<Empty title={cfg.empty?.title || `No ${cfg.title.toLowerCase()} yet`} hint={cfg.empty?.hint || `Create your first ${cfg.singular.toLowerCase()} to get started.`} action={canAdd ? <Button icon={<Plus size={16} />} onClick={openNew}>New {cfg.singular}</Button> : undefined} />}
         rowActions={(r) => {
-          const extra = (cfg.actions?.(r, app) || []).filter((a) => canEditAny || /download|pdf/i.test(a.label))
+          const extra = (cfg.actions?.(r, app) || []).filter((a) => canEditAny || /download|pdf/i.test(a.label)); const hasExtras = !!cfg.actions
           return <div className="inline-flex items-center gap-1.5">
             {canEditAny && (cfg.canEdit ? cfg.canEdit(r) : true) && <button title="Edit" onClick={() => openEdit(r)} className="size-8 rounded-lg grid place-items-center bg-brand-50 text-brand-600 hover:bg-brand-100 hover:scale-110 transition"><Pencil size={15} /></button>}
             {canDelAny && <button title="Delete" onClick={() => remove(r)} className="size-8 rounded-lg grid place-items-center bg-rose-50 text-rose-500 hover:bg-rose-100 hover:scale-110 transition"><Trash2 size={15} /></button>}
-            {extra.length > 0 && <RowMenu actions={extra} />}
+            {extra.length > 0 ? <RowMenu actions={extra} /> : hasExtras && <span className="size-8" />}
           </div>
         }} />
       <Modal open={open} onClose={() => setOpen(false)} title={`${editing ? 'Edit' : 'New'} ${cfg.singular}`} subtitle={cfg.subtitle} width={cfg.modalWidth || (fields.some((f) => f.type === 'lines') ? 'max-w-3xl' : 'max-w-2xl')}
