@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Bell, Check, ChevronDown, ChevronRight, ChevronsUpDown, Command, LogOut, Menu, Search, X } from 'lucide-react'
 import { useApp, lowStock } from '../lib/domain'
@@ -79,8 +79,8 @@ export default function Shell() {
   useEffect(() => { setDrawer(false) }, [loc.pathname])
   useEffect(() => { const h = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setCmd((c) => !c) } }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h) }, [])
   useEffect(() => { document.getElementById('main-scroll')?.scrollTo({ top: 0 }) }, [loc.pathname])
-  const cur = matchNav(loc.pathname); const sec = cur?.section
-  const crumbs: { label: string; to?: string }[] = loc.pathname.startsWith('/home') ? [{ label: 'Dashboard' }] : cur ? [{ label: 'Dashboard', to: '/home' }, { label: sec!.label }, ...(cur.group.path ? [] : [{ label: cur.group.label }]), { label: cur.label }] : []
+  const [qs] = useSearchParams(); const cur = matchNav(loc.pathname); const sec = cur?.section
+  const crumbs: { label: string; to?: string }[] = loc.pathname.startsWith('/home') ? [{ label: 'Dashboard' }] : cur ? [{ label: 'Dashboard', to: '/home' }, { label: sec!.label }, ...(cur.group.path ? [] : [{ label: cur.group.label }]), { label: cur.label, to: qs.has('new') || qs.has('edit') ? loc.pathname : undefined }, ...(qs.has('new') ? [{ label: 'New' }] : qs.has('edit') ? [{ label: 'Edit' }] : [])] : []
   return (
     <div className="h-dvh flex bg-surface print-root">
       <aside className="hidden lg:block w-[304px] shrink-0 h-full"><Sidebar /></aside>

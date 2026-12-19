@@ -57,7 +57,7 @@ export function BackupRestore() {
 }
 
 const companies: CrudConfig = {
-  col: 'companies', title: 'Companies', singular: 'Company', subtitle: 'Group companies run from this workspace', icon: <Building2 size={22} />, scoped: false,
+  col: 'companies', sections: [{ title: 'Company', desc: 'Name and type', keys: ['name', 'short', 'type'] }, { title: 'Tax registration', desc: '', keys: ['gstin', 'pan'] }, { title: 'Contact & address', desc: '', keys: ['phone', 'email', 'city', 'state', 'address'] }], title: 'Companies', singular: 'Company', subtitle: 'Group companies run from this workspace', icon: <Building2 size={22} />, scoped: false,
   fields: [{ key: 'name', label: 'Company name', required: true }, { key: 'short', label: 'Short code (2–3 letters)', required: true }, { key: 'type', label: 'Business type', placeholder: 'e.g. Trading & Fabrication' }, { key: 'gstin', label: 'GSTIN' }, { key: 'pan', label: 'PAN' }, { key: 'phone', label: 'Phone', type: 'tel' }, { key: 'email', label: 'Email', type: 'email' }, { key: 'city', label: 'City' }, { key: 'state', label: 'State' }, { key: 'address', label: 'Address', type: 'textarea', span: 2 }],
   beforeSave: (r) => ({ ...r, short: String(r.short).toUpperCase().slice(0, 3) }),
   afterSave: (r, prev) => { if (!prev) { db.insertMany('banks', [{ id: 'bk_' + r.id, companyId: r.id, name: 'Primary Bank Account', type: 'Bank', opening: 0 }, { id: 'cash_' + r.id, companyId: r.id, name: 'Cash in Hand', type: 'Cash', opening: 0 }]) } },
@@ -65,7 +65,7 @@ const companies: CrudConfig = {
   canDelete: (r) => (['invoices', 'bills', 'stockMoves', 'projects', 'employees'].some((c) => db.all(c).some((x) => x.companyId === r.id)) ? 'This company has transactions and cannot be deleted. You can rename it instead.' : true),
 }
 const users: CrudConfig = {
-  col: 'users', title: 'Users & Roles', singular: 'User', subtitle: 'Who can sign in, with which role and for which companies', icon: <Users size={22} />, scoped: false,
+  col: 'users', sections: [{ title: 'User account', desc: 'Sign-in details', keys: ['name', 'username', 'password', 'title'] }, { title: 'Role & access', desc: 'What they can do and where', keys: ['role', 'access', 'employeeId'] }], title: 'Users & Roles', singular: 'User', subtitle: 'Who can sign in, with which role and for which companies', icon: <Users size={22} />, scoped: false,
   fields: [{ key: 'name', label: 'Full name', required: true }, { key: 'username', label: 'Username', required: true }, { key: 'password', label: 'Password', required: true, type: 'text' }, { key: 'role', label: 'Role', type: 'select', required: true, options: [...ROLES] }, { key: 'title', label: 'Job title' }, { key: 'access', label: 'Company access', type: 'select', required: true, options: [{ value: '*', label: 'All companies' }, ...db.all('companies').map((c) => ({ value: c.id, label: c.name }))] }, { key: 'employeeId', label: 'Linked employee (for site staff)', type: 'ref', ref: { col: 'employees', scoped: false } }],
   toForm: (r) => ({ ...r, access: r.companyIds?.includes('*') ? '*' : r.companyIds?.[0] }),
   beforeSave: (r, prev) => { if (db.all('users').some((u) => u.username === r.username && u.id !== prev?.id)) return 'That username is already taken.'; const { access, ...rest } = r; return { ...rest, companyIds: prev?.companyIds && !prev.companyIds.includes('*') && prev.companyIds.length > 1 && access === prev.companyIds[0] ? prev.companyIds : [access] } },

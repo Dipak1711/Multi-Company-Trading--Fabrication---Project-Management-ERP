@@ -22,7 +22,7 @@ export const optLab = (o: Opt) => (typeof o === 'string' ? o : o.label)
 export function FieldWrap({ label, required, error, hint, children, className }: { label: string; required?: boolean; error?: string; hint?: string; children: ReactNode; className?: string }) {
   return (
     <div className={className}>
-      <label className="label">{label}{required && <span className="text-rose-500 ml-0.5">*</span>}</label>
+      {label && <label className="label">{label}{required && <span className="text-rose-500 ml-0.5">*</span>}</label>}
       {children}
       {error ? <p className="text-xs text-rose-600 mt-1.5 font-medium">{error}</p> : hint ? <p className="text-xs text-muted mt-1.5">{hint}</p> : null}
     </div>
@@ -115,14 +115,14 @@ export function LinesEditor({ value = [], onChange, gstPct = 18, cfg, companyId,
 }
 
 /* ------------------------------------------------------------ form body */
-export function FormBody({ fields, values, setValues, errors, companyId, refRows }: { fields: FieldDef[]; values: any; setValues: (v: any) => void; errors: Record<string, string>; companyId?: string; refRows?: (f: FieldDef, form: any) => any[] }) {
+export function FormBody({ fields, values, setValues, errors, companyId, refRows, cols = 2, hideLabels }: { fields: FieldDef[]; values: any; setValues: (v: any) => void; errors: Record<string, string>; companyId?: string; refRows?: (f: FieldDef, form: any) => any[]; cols?: 2 | 3; hideLabels?: boolean }) {
   const d = useDB()
   const upd = (f: FieldDef, v: any) => { let nv = { ...values, [f.key]: v }; if (f.onChange) nv = { ...nv, ...f.onChange(nv, v) }; setValues(nv) }
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-4">
+    <div className={cn('grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-5', cols === 3 && 'xl:grid-cols-3')}>
       {fields.filter((f) => !f.show || f.show(values)).map((f) => {
         const err = errors[f.key]; const ro = f.readOnly?.(values); const v = values[f.key] ?? ''
-        const span = f.span === 2 || f.type === 'lines' || f.type === 'textarea' || f.type === 'files' ? 'sm:col-span-2' : ''
+        const full = f.type === 'lines' || f.type === 'textarea' || f.type === 'files'; const span = full ? (cols === 3 ? 'sm:col-span-2 xl:col-span-3' : 'sm:col-span-2') : f.span === 2 ? 'sm:col-span-2' : ''
         let ctl: ReactNode
         switch (f.type) {
           case 'select': ctl = <select className={cn('input', err && 'err')} value={v} disabled={ro} onChange={(e) => upd(f, e.target.value)}><option value="">Select…</option>{f.options?.map((o) => <option key={optVal(o)} value={optVal(o)}>{optLab(o)}</option>)}</select>; break
@@ -136,7 +136,7 @@ export function FormBody({ fields, values, setValues, errors, companyId, refRows
           case 'lines': ctl = <LinesEditor value={values[f.key] || []} onChange={(x) => upd(f, x)} gstPct={values.gstPct} cfg={f.lines} companyId={companyId} error={err} />; break
           default: ctl = <div className="relative">{f.prefix && <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">{f.prefix}</span>}<input className={cn('input', err && 'err', f.prefix && '!pl-7')} type={f.type || 'text'} min={f.min} step={f.step || (f.type === 'number' ? 'any' : undefined)} value={v} readOnly={ro} placeholder={f.placeholder} onChange={(e) => upd(f, f.type === 'number' ? (e.target.value === '' ? '' : +e.target.value) : e.target.value)} /></div>
         }
-        return <FieldWrap key={f.key} className={span} label={f.label} required={f.required} error={err} hint={f.hint}>{ctl}</FieldWrap>
+        return <FieldWrap key={f.key} className={span} label={hideLabels && full ? '' : f.label} required={f.required} error={err} hint={f.hint}>{ctl}</FieldWrap>
       })}
     </div>
   )

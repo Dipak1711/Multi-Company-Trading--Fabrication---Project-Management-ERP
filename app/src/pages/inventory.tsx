@@ -8,12 +8,14 @@ import { cn, daysAgo, fmtDate, money, moneyShort, num, sum, today, uid } from '.
 import { Badge, Button, Card, CardHeader, Empty, Modal, PageHeader, Progress, Reveal, StatCard, Tabs } from '../components/ui'
 import { Bars, Donut, Legends, PALETTE } from '../components/charts'
 import { FieldWrap } from '../components/forms'
+import { FormPage, FormSection } from '../components/FormPage'
+import { useSearchParams } from 'react-router-dom'
 import { exportXlsx } from '../lib/exporter'
 import { refCol } from './common'
 import { coColor } from '../layout/Shell'
 
 const locs = () => db.all('locations').map((l) => l.name)
-const itemRef = { key: 'itemId', label: 'Item', type: 'ref' as const, required: true, ref: { col: 'items', scoped: false } }
+const itemRef = { key: 'itemId', label: 'Item', type: 'ref' as const, required: true, ref: { col: 'items', sections: [{ title: 'Basic details', desc: 'Name, category and unit', keys: ['code', 'name', 'categoryId', 'brand', 'unit', 'hsn', 'isPipe'] }, { title: 'Pipe classification', desc: 'Size, thickness, length and grade', keys: ['pipeType', 'dia', 'thickness', 'length', 'grade', 'weight', 'batch'] }, { title: 'Pricing & stock control', desc: 'Rates and reorder level', keys: ['purchaseRate', 'saleRate', 'reorder'] }], scoped: false } }
 const itemCol = refCol('itemId', 'Item', 'items')
 
 /* ------------------------------------------------------------ Item master */
@@ -188,11 +190,12 @@ export function MovementHistory() {
 
 /* -------------------------------------------------- Intercompany transfers */
 export function IntercompanyTransfers() {
-  const app = useApp(); const perm = usePerm('inventory'); const [tab, setTab] = useState<'all' | 'out' | 'in'>('all'); const [open, setOpen] = useState(false); const [detail, setDetail] = useState<Rec | null>(null)
+  const app = useApp(); const perm = usePerm('inventory'); const [tab, setTab] = useState<'all' | 'out' | 'in'>('all'); const [sp, setSp] = useSearchParams(); const open = sp.has('new'); const setOpen = (v: boolean) => (v ? setSp({ new: '1' }) : setSp({}, { replace: true })); const [detail, setDetail] = useState<Rec | null>(null)
   const ids = app.isAll ? app.allowed.map((c) => c.id) : [app.cid]
   const all = app.d.transfers.filter((t) => t.kind !== 'Internal' && (ids.includes(t.fromCompanyId) || ids.includes(t.toCompanyId)))
   const rows: any[] = all.filter((t) => (tab === 'all' ? true : tab === 'out' ? ids.includes(t.fromCompanyId) : ids.includes(t.toCompanyId))).map((t): any => ({ ...t, value: t.qty * t.rate })).sort((a: any, b: any) => b.date.localeCompare(a.date))
   const outV = sum(all.filter((t) => ids.includes(t.fromCompanyId) && !ids.includes(t.toCompanyId)), (t) => t.qty * t.rate), inV = sum(all.filter((t) => ids.includes(t.toCompanyId) && !ids.includes(t.fromCompanyId)), (t) => t.qty * t.rate)
+  if (open) return <NewTransfer open onClose={() => setOpen(false)} />
   const co = (id: string) => app.d.companies.find((c) => c.id === id)
   const chip = (id: string) => <span className="inline-flex items-center gap-2"><span className="size-6 rounded-lg grid place-items-center text-white text-[10px] font-extrabold" style={{ background: coColor(app, id) }}>{co(id)?.short}</span><span className="font-semibold">{co(id)?.name}</span></span>
   const cols: ColDef[] = [{ key: 'no', label: 'Transfer', className: 'font-semibold' }, { key: 'date', label: 'Date', type: 'date' }, { key: 'route', label: 'From → To', render: (r) => <span className="flex items-center gap-2 flex-wrap">{chip(r.fromCompanyId)}<ArrowRight size={14} className="text-brand-500" />{chip(r.toCompanyId)}</span>, value: (r) => `${co(r.fromCompanyId)?.name} → ${co(r.toCompanyId)?.name}` }, itemCol, { key: 'qty', label: 'Qty', type: 'num', align: 'right' }, { key: 'value', label: 'Taxable value', type: 'money', align: 'right' }, { key: 'links', label: 'Linked documents', value: (r) => `${r.invoiceNo} / ${r.billNo}`, render: (r) => <div className="text-xs leading-relaxed"><p>Sale: <b className="text-brand-700">{r.invoiceNo}</b></p><p>Purchase: <b className="text-teal-700">{r.billNo}</b></p></div> }, { key: 'status', label: 'Status', type: 'badge' }]
@@ -204,7 +207,6 @@ export function IntercompanyTransfers() {
       </div>
       <DataTable columns={cols} rows={rows} app={app} title="Intercompany Transfers" onRowClick={setDetail} defaultSort={{ key: 'date', dir: 'desc' }} toolbar={<Tabs value={tab} onChange={setTab} tabs={[{ id: 'all', label: 'All' }, { id: 'out', label: 'Outgoing' }, { id: 'in', label: 'Incoming' }]} />}
         empty={<Empty title="No intercompany transfers" hint="Transfer stock from one group company to another. Both sides get linked documents." action={<Button icon={<Plus size={16} />} onClick={() => setOpen(true)}>New transfer</Button>} />} />
-      <NewTransfer open={open} onClose={() => setOpen(false)} />
       <TransferDetail t={detail} onClose={() => setDetail(null)} />
     </div>
   )
@@ -226,27 +228,32 @@ function NewTransfer({ open, onClose }: { open: boolean; onClose: () => void }) 
   }
   const fc = db.get('companies', f.fromCompanyId), tc = db.get('companies', f.toCompanyId)
   return (
-    <Modal open={open} onClose={onClose} title="New intercompany transfer" subtitle="Sells stock from one company to another and creates all linked entries" width="max-w-3xl" footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button icon={<ArrowLeftRight size={16} />} onClick={submit}>Post transfer</Button></>}>
-      <div className="grid sm:grid-cols-2 gap-4">
-        <FieldWrap label="From company (seller)" required><select className="input" value={f.fromCompanyId || ''} onChange={(e) => upd({ fromCompanyId: e.target.value, itemId: '', toCompanyId: f.toCompanyId === e.target.value ? app.d.companies.find((c) => c.id !== e.target.value)?.id : f.toCompanyId })}>{app.allowed.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></FieldWrap>
-        <FieldWrap label="To company (buyer)" required><select className="input" value={f.toCompanyId || ''} onChange={(e) => upd({ toCompanyId: e.target.value })}>{app.d.companies.filter((c) => c.id !== f.fromCompanyId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></FieldWrap>
-        <FieldWrap label="Item" required className="sm:col-span-2"><select className="input" value={f.itemId || ''} onChange={(e) => upd({ itemId: e.target.value, rate: undefined })}><option value="">Select item available in {fc?.short}…</option>{list.map(({ i, q }) => <option key={i.id} value={i.id}>{i.name} — {q} {i.unit} available</option>)}</select></FieldWrap>
-        <FieldWrap label="Quantity" required hint={f.itemId ? `Available: ${have} ${it?.unit}` : ''}><input className="input" type="number" min={0} value={f.qty} onChange={(e) => upd({ qty: e.target.value })} /></FieldWrap>
-        <FieldWrap label="Transfer rate (₹ per unit)" hint="Defaults to purchase cost"><input className="input" type="number" value={rate} onChange={(e) => upd({ rate: e.target.value })} /></FieldWrap>
-        <FieldWrap label="Date"><input className="input" type="date" value={f.date || ''} onChange={(e) => upd({ date: e.target.value })} /></FieldWrap>
-        <FieldWrap label="GST %"><input className="input" type="number" value={f.gstPct} onChange={(e) => upd({ gstPct: e.target.value })} /></FieldWrap>
-        <FieldWrap label="Note" className="sm:col-span-2"><input className="input" value={f.note || ''} onChange={(e) => upd({ note: e.target.value })} placeholder="Reason / reference" /></FieldWrap>
-      </div>
-      {err && <p className="mt-4 text-sm font-semibold text-rose-600 bg-rose-50 rounded-xl px-4 py-3">{err}</p>}
-      <div className="mt-5 rounded-2xl border border-line bg-slate-50/70 p-4">
-        <p className="text-xs font-bold uppercase tracking-wider text-muted mb-3">What will happen</p>
-        <div className="grid sm:grid-cols-[1fr_auto_1fr] gap-3 items-stretch">
-          <div className="rounded-xl bg-white border border-line p-3.5 text-sm"><p className="font-bold">{fc?.name}</p><p className="text-rose-600 mt-1.5">Stock −{f.qty || 0} {it?.unit || ''}</p><p className="text-slate-600">Sales invoice {money(val)}</p></div>
-          <div className="grid place-items-center text-brand-500"><ArrowRight /></div>
-          <div className="rounded-xl bg-white border border-line p-3.5 text-sm"><p className="font-bold">{tc?.name}</p><p className="text-emerald-600 mt-1.5">Stock +{f.qty || 0} {it?.unit || ''}</p><p className="text-slate-600">Purchase bill {money(val)}</p></div>
+    <FormPage title="New Intercompany Transfer" subtitle="Sells stock from one company to another and creates all linked entries" icon={<ArrowLeftRight size={24} />} backLabel="Intercompany Transfers" onBack={onClose} onSave={submit} saveLabel="Post transfer">
+      {err && <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">{err}</div>}
+      <FormSection n={1} title="Companies" desc="Who is selling and who is buying">
+        <div className="grid sm:grid-cols-2 gap-5">
+          <FieldWrap label="From company (seller)" required><select className="input" value={f.fromCompanyId || ''} onChange={(e) => upd({ fromCompanyId: e.target.value, itemId: '', toCompanyId: f.toCompanyId === e.target.value ? app.d.companies.find((c) => c.id !== e.target.value)?.id : f.toCompanyId })}>{app.allowed.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></FieldWrap>
+          <FieldWrap label="To company (buyer)" required><select className="input" value={f.toCompanyId || ''} onChange={(e) => upd({ toCompanyId: e.target.value })}>{app.d.companies.filter((c) => c.id !== f.fromCompanyId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></FieldWrap>
         </div>
-      </div>
-    </Modal>
+      </FormSection>
+      <FormSection n={2} title="Material & value" desc="What is being transferred and at what rate">
+        <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-5">
+          <FieldWrap label="Item" required className="sm:col-span-2 xl:col-span-3"><select className="input" value={f.itemId || ''} onChange={(e) => upd({ itemId: e.target.value, rate: undefined })}><option value="">Select item available in {fc?.short}…</option>{list.map(({ i, q }) => <option key={i.id} value={i.id}>{i.name} — {q} {i.unit} available</option>)}</select></FieldWrap>
+          <FieldWrap label="Quantity" required hint={f.itemId ? `Available: ${have} ${it?.unit}` : ''}><input className="input" type="number" min={0} value={f.qty} onChange={(e) => upd({ qty: e.target.value })} /></FieldWrap>
+          <FieldWrap label="Transfer rate (₹ per unit)" hint="Defaults to purchase cost"><input className="input" type="number" value={rate} onChange={(e) => upd({ rate: e.target.value })} /></FieldWrap>
+          <FieldWrap label="GST %"><input className="input" type="number" value={f.gstPct} onChange={(e) => upd({ gstPct: e.target.value })} /></FieldWrap>
+          <FieldWrap label="Date"><input className="input" type="date" value={f.date || ''} onChange={(e) => upd({ date: e.target.value })} /></FieldWrap>
+          <FieldWrap label="Note" className="sm:col-span-2"><input className="input" value={f.note || ''} onChange={(e) => upd({ note: e.target.value })} placeholder="Reason / reference" /></FieldWrap>
+        </div>
+      </FormSection>
+      <FormSection n={3} title="What will happen" desc={`Taxable value ${money(val)}`}>
+        <div className="grid sm:grid-cols-[1fr_auto_1fr] gap-4 items-stretch">
+          <div className="rounded-2xl bg-slate-50 border border-line p-4 text-sm"><p className="font-bold">{fc?.name}</p><p className="text-rose-600 mt-2 font-semibold">Stock −{f.qty || 0} {it?.unit || ''}</p><p className="text-slate-600">Sales invoice {money(val)}</p></div>
+          <div className="grid place-items-center text-brand-500"><ArrowRight /></div>
+          <div className="rounded-2xl bg-slate-50 border border-line p-4 text-sm"><p className="font-bold">{tc?.name}</p><p className="text-emerald-600 mt-2 font-semibold">Stock +{f.qty || 0} {it?.unit || ''}</p><p className="text-slate-600">Purchase bill {money(val)}</p></div>
+        </div>
+      </FormSection>
+    </FormPage>
   )
 }
 function TransferDetail({ t, onClose }: { t: Rec | null; onClose: () => void }) {
