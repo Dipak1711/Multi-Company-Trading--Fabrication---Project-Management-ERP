@@ -1,7 +1,9 @@
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation, useParams } from 'react-router-dom'
 import { lazy, Suspense, useEffect, type ReactElement } from 'react'
-import { useApp, ROLE_MODULES, homeFor } from './lib/domain'
+import { useApp, homeFor } from './lib/domain'
+import { roleMods } from './lib/perms'
 import { setRouter } from './router'
+import { getSession, setSession } from './lib/store'
 import { Overlays } from './components/ui'
 import { PayHost } from './pages/common'
 import Shell from './layout/Shell'
@@ -19,7 +21,7 @@ import { ClientManagement, PipelineTracking, ProjectDocuments, ProjectPlanning, 
 import { Advances, Reimbursements, SiteExpenses, SiteOverview } from './pages/siteexp'
 import { BusinessExpenses, CashBank, ChartOfAccounts, CustomerPayments, Journal, Outstanding, Statement, SupplierPayments } from './pages/accounting'
 import { Allocation, Attendance, Departments, EmployeeDocs, Employees, Leaves, Payroll, SalaryStructure, Statutory } from './pages/hr'
-import { BackupRestore, Companies, UsersPage } from './pages/settings'
+import { BackupRestore, Companies, RolesPermissions, UsersPage } from './pages/settings'
 import { Documents, GeneralSettings, Notifications } from './pages/common2'
 import { MobileAttendance, MobileExpense, MobileHistory, MobileHome, MobileMore, MobileProject, MobileProjects, MobileReport, MobileShell } from './pages/mobile'
 const ReportStudio = lazy(() => import('./pages/studio'))
@@ -29,7 +31,7 @@ const L = (el: ReactElement) => <Suspense fallback={<div className="skeleton h-6
 function Guard() {
   const app = useApp(); const loc = useLocation()
   if (!app.user) return <Navigate to="/login" replace state={{ from: loc.pathname }} />
-  const mods = ROLE_MODULES[app.role] || []; const home = homeFor(app.role); const p = loc.pathname
+  const mods = roleMods(app.role); const home = homeFor(app.role); const p = loc.pathname
   if (app.role === 'Site Engineer') return p.startsWith('/m') ? <Outlet /> : <Navigate to="/m" replace />
   if (p.startsWith('/m')) return <Navigate to={home} replace />
   if (p === '/home' || p === '/') return <Outlet />
@@ -38,7 +40,11 @@ function Guard() {
   const ok = FLAT.filter((x) => x.path === f?.path).some((x) => canSee(x, app.role, mods))
   return f && ok ? <Outlet /> : <Navigate to={home} replace />
 }
-function Login_() { const app = useApp(); return app.user ? <Navigate to={homeFor(app.role)} replace /> : <Login /> }
+function Login_() {
+  // opening /login always shows the sign-in page; an active session is signed out so another user can log in
+  useEffect(() => { if (getSession().userId) setSession({ userId: null }) }, [])
+  return <Login />
+}
 function Root() { return <><Outlet /><Overlays /><PayHost /></> }
 const OldProject = () => { const { id } = useParams(); return <Navigate to={`/projects/master/${id}`} replace /> }
 const R = (from: string, to: string) => ({ path: from, element: <Navigate to={to} replace /> })
@@ -89,7 +95,7 @@ const router = createBrowserRouter([
         { path: '/common/accounts/dashboard', element: <FinanceDashboard /> }, { path: '/common/accounts/chart', element: <ChartOfAccounts /> }, { path: '/common/accounts/receipts', element: <CustomerPayments /> }, { path: '/common/accounts/payments', element: <SupplierPayments /> }, { path: '/common/accounts/bank', element: <CashBank /> }, { path: '/common/accounts/expenses', element: <BusinessExpenses /> }, { path: '/common/accounts/journal', element: <Journal /> }, { path: '/common/accounts/receivable', element: <Outstanding kind="receivable" /> }, { path: '/common/accounts/payable', element: <Outstanding kind="payable" /> }, { path: '/common/accounts/pnl', element: <Statement kind="pnl" /> }, { path: '/common/accounts/balance-sheet', element: <Statement kind="bs" /> }, { path: '/common/accounts/cash-flow', element: <Statement kind="cf" /> },
         { path: '/common/hr/employees', element: <Employees /> }, { path: '/common/hr/departments', element: <Departments /> }, { path: '/common/hr/attendance', element: <Attendance /> }, { path: '/common/hr/leaves', element: <Leaves /> }, { path: '/common/hr/salary', element: <SalaryStructure /> }, { path: '/common/hr/payroll', element: <Payroll /> }, { path: '/common/hr/statutory', element: <Statutory /> }, { path: '/common/hr/documents', element: <EmployeeDocs /> },
         { path: '/common/studio', element: L(<ReportStudio />) }, { path: '/common/reports', element: L(<Reports />) }, { path: '/common/documents', element: <Documents /> }, { path: '/common/notifications', element: <Notifications /> },
-        { path: '/common/companies', element: <Companies /> }, { path: '/common/users', element: <UsersPage /> }, { path: '/common/backup', element: <BackupRestore /> }, { path: '/common/settings', element: <GeneralSettings /> },
+        { path: '/common/companies', element: <Companies /> }, { path: '/common/users', element: <UsersPage /> }, { path: '/common/roles', element: <RolesPermissions /> }, { path: '/common/backup', element: <BackupRestore /> }, { path: '/common/settings', element: <GeneralSettings /> },
       ] },
       { element: <MobileShell />, children: [
         { path: '/m', element: <MobileHome /> }, { path: '/m/projects', element: <MobileProjects /> }, { path: '/m/projects/:id', element: <MobileProject /> }, { path: '/m/report', element: <MobileReport /> }, { path: '/m/expense', element: <MobileExpense /> }, { path: '/m/bill', element: <MobileExpense photoFirst /> }, { path: '/m/attendance', element: <MobileAttendance /> }, { path: '/m/history', element: <MobileHistory /> }, { path: '/m/more', element: <MobileMore /> },

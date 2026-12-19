@@ -6,6 +6,8 @@ import { useApp, nextNo } from '../lib/domain'
 import { cn, fmtDate, money, num } from '../lib/utils'
 import { exportXlsx } from '../lib/exporter'
 import { Badge, Button, Card, Empty, Modal, PageHeader, StatCard } from './ui'
+import { COL_MODULE, usePerm } from '../lib/perms'
+import { Eye } from 'lucide-react'
 import { FormBody, Thumbs, initialValues, validate, type FieldDef } from './forms'
 
 export type ColDef = { key: string; label: string; type?: 'money' | 'date' | 'num' | 'badge' | 'ref' | 'files' | 'text' | 'pct'; ref?: { col: string; key?: string }; render?: (r: Rec, app: ReturnType<typeof useApp>) => ReactNode; value?: (r: Rec, app: any) => any; align?: 'right'; sortable?: boolean; className?: string; hideOnAll?: boolean }
@@ -102,6 +104,8 @@ export function RowMenu({ actions }: { actions: RowAction[] }) {
 /* ---------------------------------------------------------- CrudPage */
 export function CrudPage({ cfg }: { cfg: CrudConfig }) {
   const app = useApp(); const { cid, isAll } = app
+  const mod = (cfg as any).module || COL_MODULE[cfg.col]; const p0 = usePerm(mod || 'crm'); const perm = mod ? p0 : { v: true, a: true, e: true, d: true }
+  const canAdd = !cfg.readOnly && cfg.canCreate !== false && perm.a; const canEditAny = !cfg.readOnly && perm.e; const canDelAny = !cfg.readOnly && perm.d; const viewOnly = !cfg.readOnly && !perm.a && !perm.e && !perm.d
   const [editing, setEditing] = useState<Rec | null>(null); const [open, setOpen] = useState(false)
   const [values, setValues] = useState<any>({}); const [errors, setErrors] = useState<Record<string, string>>({})
   const scoped = cfg.scoped !== false
@@ -141,16 +145,16 @@ export function CrudPage({ cfg }: { cfg: CrudConfig }) {
   const columns = useMemo(() => (scoped && isAll ? [{ key: 'companyId', label: 'Company', render: (r: Rec) => <span className="text-xs font-semibold text-brand-700 bg-brand-50 rounded-md px-2 py-0.5">{db.get('companies', r.companyId)?.short}</span> } as ColDef, ...cfg.columns] : cfg.columns), [cfg, isAll])
   return (
     <div>
-      <PageHeader title={cfg.title} subtitle={cfg.subtitle} icon={cfg.icon} actions={<>{cfg.headerActions}{!cfg.readOnly && cfg.canCreate !== false && <Button icon={<Plus size={17} />} onClick={openNew}>New {cfg.singular}</Button>}</>} />
+      <PageHeader title={cfg.title} subtitle={cfg.subtitle} icon={cfg.icon} actions={<>{cfg.headerActions}{viewOnly && <Badge tone="amber" dot={false}><Eye size={12} className="mr-1 inline" />View only</Badge>}{canAdd && <Button icon={<Plus size={17} />} onClick={openNew}>New {cfg.singular}</Button>}</>} />
       {stats && <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-5">{stats.map((s, i) => <StatCard key={s.label} {...s} delay={i * 0.05} />)}</div>}
       {cfg.extra}
-      <DataTable columns={columns} rows={rows} app={app} filters={cfg.filters} defaultSort={cfg.defaultSort || { key: 'createdAt', dir: 'desc' }} title={cfg.title} onRowClick={cfg.readOnly ? undefined : openEdit}
-        empty={<Empty title={cfg.empty?.title || `No ${cfg.title.toLowerCase()} yet`} hint={cfg.empty?.hint || `Create your first ${cfg.singular.toLowerCase()} to get started.`} action={!cfg.readOnly && cfg.canCreate !== false ? <Button icon={<Plus size={16} />} onClick={openNew}>New {cfg.singular}</Button> : undefined} />}
+      <DataTable columns={columns} rows={rows} app={app} filters={cfg.filters} defaultSort={cfg.defaultSort || { key: 'createdAt', dir: 'desc' }} title={cfg.title} onRowClick={canEditAny ? openEdit : undefined}
+        empty={<Empty title={cfg.empty?.title || `No ${cfg.title.toLowerCase()} yet`} hint={cfg.empty?.hint || `Create your first ${cfg.singular.toLowerCase()} to get started.`} action={canAdd ? <Button icon={<Plus size={16} />} onClick={openNew}>New {cfg.singular}</Button> : undefined} />}
         rowActions={(r) => {
-          const extra = cfg.actions?.(r, app) || []
+          const extra = (cfg.actions?.(r, app) || []).filter((a) => canEditAny || /download|pdf/i.test(a.label))
           return <div className="inline-flex items-center gap-0.5">
-            {!cfg.readOnly && (cfg.canEdit ? cfg.canEdit(r) : true) && <button title="Edit" onClick={() => openEdit(r)} className="size-8 rounded-lg grid place-items-center text-slate-400 hover:bg-brand-50 hover:text-brand-600 transition"><Pencil size={15} /></button>}
-            {!cfg.readOnly && <button title="Delete" onClick={() => remove(r)} className="size-8 rounded-lg grid place-items-center text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"><Trash2 size={15} /></button>}
+            {canEditAny && (cfg.canEdit ? cfg.canEdit(r) : true) && <button title="Edit" onClick={() => openEdit(r)} className="size-8 rounded-lg grid place-items-center text-slate-400 hover:bg-brand-50 hover:text-brand-600 transition"><Pencil size={15} /></button>}
+            {canDelAny && <button title="Delete" onClick={() => remove(r)} className="size-8 rounded-lg grid place-items-center text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"><Trash2 size={15} /></button>}
             {extra.length > 0 && <RowMenu actions={extra} />}
           </div>
         }} />

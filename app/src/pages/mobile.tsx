@@ -7,6 +7,7 @@ import { db, setSession, toast, type Rec } from '../lib/store'
 import { cn, fmtDate, money, num, sum, today, daysAgo } from '../lib/utils'
 import { Avatar, Badge, Button, Progress, Tabs } from '../components/ui'
 import { FieldWrap, FilesInput, Thumbs } from '../components/forms'
+import { Logo } from '../layout/Logo'
 import { DailyReportForm, ReportView } from './projects'
 import { EXPENSE_CATS } from './siteexp'
 
@@ -26,25 +27,41 @@ const Page = ({ title, back, children, action }: { title: string; back?: boolean
 }
 
 /* ----------------------------------------------------------------- shell */
+const useDesktop = () => {
+  const q = '(min-width: 1024px)'; const [d, setD] = useState(() => window.matchMedia(q).matches)
+  useEffect(() => { const m = window.matchMedia(q); const h = () => setD(m.matches); m.addEventListener('change', h); return () => m.removeEventListener('change', h) }, [])
+  return d
+}
+const ENG_LINKS: [string, string, any, boolean?][] = [['/m', 'Home', Home, true], ['/m/report', 'Daily Report', ClipboardList], ['/m/expense', 'Add Expense', Receipt], ['/m/bill', 'Upload Bill', Camera], ['/m/attendance', 'Attendance', Clock], ['/m/history', 'My Entries', History], ['/m/projects', 'My Projects', HardHat]]
+
 export function MobileShell() {
-  const { app, emp } = useMe(); const loc = useLocation(); const nav = useNavigate()
+  const { app } = useMe(); const loc = useLocation(); const nav = useNavigate(); const desktop = useDesktop()
   const tabs = [{ to: '/m', label: 'Home', icon: Home, end: true }, { to: '/m/history', label: 'Entries', icon: History }, { to: '/m/report', label: 'Report', icon: ClipboardList, fab: true }, { to: '/m/expense', label: 'Expense', icon: Receipt }, { to: '/m/attendance', label: 'Attendance', icon: Clock }]
+  const content = <AnimatePresence mode="wait"><motion.div key={loc.pathname} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}><Outlet /></motion.div></AnimatePresence>
+  if (desktop) return (
+    <div className="min-h-dvh bg-surface">
+      <header className="h-[72px] bg-white/90 backdrop-blur border-b border-line px-8 flex items-center gap-6 sticky top-0 z-30">
+        <Logo light />
+        <nav className="flex items-center gap-1 ml-6 flex-1 overflow-x-auto">{ENG_LINKS.map(([to, label, Icon, end]) => <NavLink key={to} to={to} end={!!end} className={({ isActive }) => cn('flex items-center gap-2 h-10 px-3.5 rounded-xl text-[13.5px] font-semibold whitespace-nowrap transition', isActive ? 'bg-brand-600 text-white shadow-[0_6px_16px_-6px_rgba(40,80,221,.7)]' : 'text-slate-600 hover:bg-slate-100')}><Icon size={16} />{label}</NavLink>)}</nav>
+        <div className="flex items-center gap-3 shrink-0"><div className="text-right leading-tight hidden xl:block"><p className="text-[13px] font-bold">{app.user?.name}</p><p className="text-[11px] text-muted">{app.company?.name}</p></div><Avatar name={app.user?.name || 'U'} size={38} /><button onClick={() => { setSession({ userId: null }); nav('/login') }} className="h-10 px-3 rounded-xl border border-line text-sm font-semibold text-slate-600 hover:text-rose-600 hover:border-rose-200 flex items-center gap-2"><LogOut size={15} />Sign out</button></div>
+      </header>
+      <main className="max-w-3xl mx-auto px-4 py-4">{content}</main>
+    </div>
+  )
   return (
-    <div className="min-h-dvh bg-gradient-to-br from-navy-950 via-navy-900 to-navy-700 sm:grid sm:place-items-center sm:p-6">
-      <div className="relative bg-surface w-full sm:max-w-[430px] h-dvh sm:h-[min(880px,calc(100dvh-48px))] sm:rounded-[38px] sm:shadow-[0_40px_100px_-20px_rgba(0,0,0,.7)] sm:border-[10px] sm:border-navy-950 overflow-hidden flex flex-col">
-        <div className="shrink-0 bg-gradient-to-br from-navy-900 to-navy-700 text-white px-5 pt-5 pb-5 relative overflow-hidden">
-          <div className="absolute -right-10 -top-14 size-44 rounded-full bg-brand-500/30 blur-2xl" />
-          <div className="relative flex items-center gap-3"><Avatar name={app.user?.name || 'U'} size={44} className="ring-2 ring-white/30" /><div className="flex-1 min-w-0"><p className="text-[11px] text-white/55 font-semibold tracking-wide">NEXORA · {app.company?.name}</p><p className="font-display font-bold text-[17px] truncate">{app.user?.name}</p></div><Link to="/m/more" className="size-10 rounded-2xl bg-white/10 grid place-items-center"><MoreHorizontal size={20} /></Link></div>
-        </div>
-        <div className="flex-1 overflow-y-auto scroll-smooth-y"><AnimatePresence mode="wait"><motion.div key={loc.pathname} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}><Outlet /></motion.div></AnimatePresence></div>
-        <nav className="mobile-nav shrink-0 bg-white border-t border-line grid grid-cols-5 safe-bottom relative">
-          {tabs.map((t) => t.fab ? (
-            <NavLink key={t.to} to={t.to} className="relative flex flex-col items-center -mt-6"><span className="size-[58px] rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-white grid place-items-center shadow-glow pulse-ring ring-4 ring-white"><Plus size={28} strokeWidth={2.5} /></span><span className="text-[10.5px] font-bold mt-1 text-brand-700">Daily Report</span></NavLink>
-          ) : (
-            <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => cn('flex flex-col items-center justify-center gap-1 py-2.5 text-[10.5px] font-semibold transition', isActive ? 'text-brand-600' : 'text-slate-400')}>{({ isActive }) => <><motion.span animate={{ scale: isActive ? 1.15 : 1, y: isActive ? -2 : 0 }}><t.icon size={22} strokeWidth={isActive ? 2.5 : 2} /></motion.span>{t.label}</>}</NavLink>
-          ))}
-        </nav>
+    <div className="h-dvh bg-surface flex flex-col overflow-hidden">
+      <div className="shrink-0 bg-gradient-to-br from-navy-900 to-navy-700 text-white px-5 pt-5 pb-5 relative overflow-hidden">
+        <div className="absolute -right-10 -top-14 size-44 rounded-full bg-brand-500/30 blur-2xl" />
+        <div className="relative flex items-center gap-3"><Avatar name={app.user?.name || 'U'} size={44} className="ring-2 ring-white/30" /><div className="flex-1 min-w-0"><p className="text-[11px] text-white/55 font-semibold tracking-wide truncate">NEXORA · {app.company?.name}</p><p className="font-display font-bold text-[17px] truncate">{app.user?.name}</p></div><Link to="/m/more" className="size-10 rounded-2xl bg-white/10 grid place-items-center"><MoreHorizontal size={20} /></Link></div>
       </div>
+      <div className="flex-1 overflow-y-auto scroll-smooth-y">{content}</div>
+      <nav className="mobile-nav shrink-0 bg-white border-t border-line grid grid-cols-5 safe-bottom relative">
+        {tabs.map((t) => t.fab ? (
+          <NavLink key={t.to} to={t.to} className="relative flex flex-col items-center -mt-6"><span className="size-[58px] rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-white grid place-items-center shadow-glow pulse-ring ring-4 ring-white"><Plus size={28} strokeWidth={2.5} /></span><span className="text-[10.5px] font-bold mt-1 text-brand-700">Daily Report</span></NavLink>
+        ) : (
+          <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => cn('flex flex-col items-center justify-center gap-1 py-2.5 text-[10.5px] font-semibold transition', isActive ? 'text-brand-600' : 'text-slate-400')}>{({ isActive }) => <><motion.span animate={{ scale: isActive ? 1.15 : 1, y: isActive ? -2 : 0 }}><t.icon size={22} strokeWidth={isActive ? 2.5 : 2} /></motion.span>{t.label}</>}</NavLink>
+        ))}
+      </nav>
     </div>
   )
 }

@@ -14,7 +14,7 @@ export const COLLECTIONS = [
   'advances', 'expenses', 'reimbursements',
   'accounts', 'payments', 'banks', 'bizExpenses', 'journals',
   'departments', 'employees', 'allocations', 'attendance', 'leaves', 'salary', 'payroll', 'empDocs',
-  'reportTemplates', 'generatedReports', 'projectDocs', 'backups',
+  'reportTemplates', 'generatedReports', 'projectDocs', 'backups', 'rolePerms',
 ] as const
 export type ColName = (typeof COLLECTIONS)[number]
 

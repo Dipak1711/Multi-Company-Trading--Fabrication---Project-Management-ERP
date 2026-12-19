@@ -2,7 +2,8 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { AlertTriangle, ArrowDownLeft as ArrowDownLeft2, ArrowRight, Banknote, Boxes, Factory, HardHat, IndianRupee, Lock, Package, Ruler, ShoppingCart, TrendingUp, Truck, Users, Wallet, Layers } from 'lucide-react'
-import { useApp, ROLE_MODULES, stockByItem, projectStats, woStats } from '../lib/domain'
+import { useApp, stockByItem, projectStats, woStats } from '../lib/domain'
+import { roleMods } from '../lib/perms'
 import { ledger, monthly } from '../lib/finance'
 import { useAlerts } from '../lib/alerts'
 import { db } from '../lib/store'
@@ -44,7 +45,7 @@ const Spark = ({ data, color }: { data: number[]; color: string }) => (
 const delta = (arr: number[]) => { const a = arr[arr.length - 1] || 0, b = arr[arr.length - 2] || 0; return b ? Math.round(((a - b) / b) * 100) : 0 }
 
 export default function Home() {
-  const app = useApp(); const nav = useNavigate(); const S = useDivisionStats(); const alerts = useAlerts(); const mods = ROLE_MODULES[app.role] || []
+  const app = useApp(); const nav = useNavigate(); const S = useDivisionStats(); const alerts = useAlerts(); const mods = roleMods(app.role)
   const M = useMemo(() => monthly(S.ids, 6, S.ids.length > 1).map((m) => ({ ...m, name: monthLabel(m.month) })), [app.d, app.cid])
   const [metric, setMetric] = useState<'sales' | 'purchases' | 'expenses'>('sales')
   const hour = new Date().getHours(); const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'

@@ -1,3 +1,4 @@
+import { effective } from '../lib/perms'
 import { useEffect, useState } from 'react'
 import { Download, IndianRupee } from 'lucide-react'
 import { db, toast, type Rec } from '../lib/store'
@@ -30,6 +31,7 @@ export function PayHost() {
   if (!o) return null
   const st = payState(o.doc); const banks = app.d.banks.filter((b) => b.companyId === o.doc.companyId)
   const save = () => {
+    if (!effective(app.role, 'accounts').e && !effective(app.role, 'crm').e && !effective(app.role, 'purchase').e) return toast.error('You do not have permission to record payments.')
     if (!(+f.amount > 0)) return toast.error('Enter a valid amount'); if (+f.amount > st.bal + 0.5) return toast.error(`Amount cannot exceed the outstanding balance of ${money(st.bal)}`)
     db.insert('payments', { companyId: o.doc.companyId, type: o.type, date: f.date, refType: o.type === 'Receipt' ? 'invoice' : 'bill', refId: o.doc.id, partyName: partyName(o.doc), amount: +f.amount, mode: f.mode, bankId: f.bankId, refNo: f.refNo })
     toast.success(`${o.type === 'Receipt' ? 'Payment received' : 'Payment made'}: ${money(+f.amount)}`); setO(null)

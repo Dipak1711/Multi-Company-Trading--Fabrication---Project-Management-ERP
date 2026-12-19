@@ -1,3 +1,4 @@
+import { usePerm } from '../lib/perms'
 import { useMemo, useState } from 'react'
 import { AlertTriangle, ArrowDownToLine, ArrowLeftRight, ArrowRight, ArrowUpFromLine, Boxes, Building2, CheckCircle2, ClipboardList, Download, FileText, History, Layers, Package, PackagePlus, Plus, Ruler, Scale, SlidersHorizontal, Tag, Trash2, Warehouse } from 'lucide-react'
 import { CrudPage, DataTable, type CrudConfig, type ColDef } from '../components/Crud'
@@ -187,7 +188,7 @@ export function MovementHistory() {
 
 /* -------------------------------------------------- Intercompany transfers */
 export function IntercompanyTransfers() {
-  const app = useApp(); const [tab, setTab] = useState<'all' | 'out' | 'in'>('all'); const [open, setOpen] = useState(false); const [detail, setDetail] = useState<Rec | null>(null)
+  const app = useApp(); const perm = usePerm('inventory'); const [tab, setTab] = useState<'all' | 'out' | 'in'>('all'); const [open, setOpen] = useState(false); const [detail, setDetail] = useState<Rec | null>(null)
   const ids = app.isAll ? app.allowed.map((c) => c.id) : [app.cid]
   const all = app.d.transfers.filter((t) => t.kind !== 'Internal' && (ids.includes(t.fromCompanyId) || ids.includes(t.toCompanyId)))
   const rows: any[] = all.filter((t) => (tab === 'all' ? true : tab === 'out' ? ids.includes(t.fromCompanyId) : ids.includes(t.toCompanyId))).map((t): any => ({ ...t, value: t.qty * t.rate })).sort((a: any, b: any) => b.date.localeCompare(a.date))
@@ -197,7 +198,7 @@ export function IntercompanyTransfers() {
   const cols: ColDef[] = [{ key: 'no', label: 'Transfer', className: 'font-semibold' }, { key: 'date', label: 'Date', type: 'date' }, { key: 'route', label: 'From → To', render: (r) => <span className="flex items-center gap-2 flex-wrap">{chip(r.fromCompanyId)}<ArrowRight size={14} className="text-brand-500" />{chip(r.toCompanyId)}</span>, value: (r) => `${co(r.fromCompanyId)?.name} → ${co(r.toCompanyId)?.name}` }, itemCol, { key: 'qty', label: 'Qty', type: 'num', align: 'right' }, { key: 'value', label: 'Taxable value', type: 'money', align: 'right' }, { key: 'links', label: 'Linked documents', value: (r) => `${r.invoiceNo} / ${r.billNo}`, render: (r) => <div className="text-xs leading-relaxed"><p>Sale: <b className="text-brand-700">{r.invoiceNo}</b></p><p>Purchase: <b className="text-teal-700">{r.billNo}</b></p></div> }, { key: 'status', label: 'Status', type: 'badge' }]
   return (
     <div>
-      <PageHeader title="Intercompany Transfers" icon={<ArrowLeftRight size={22} />} subtitle="Transfer or sell stock between group companies — sale, purchase and stock entries are linked automatically" actions={<Button icon={<Plus size={17} />} onClick={() => setOpen(true)}>New transfer</Button>} />
+      <PageHeader title="Intercompany Transfers" icon={<ArrowLeftRight size={22} />} subtitle="Transfer or sell stock between group companies — sale, purchase and stock entries are linked automatically" actions={perm.a ? <Button icon={<Plus size={17} />} onClick={() => setOpen(true)}>New transfer</Button> : undefined} />
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
         <StatCard label="Transfers" value={all.length} icon={<ArrowLeftRight size={22} />} /><StatCard label="Sent to group" value={outV} format={moneyShort} icon={<ArrowUpFromLine size={22} />} tone="gold" delay={0.05} /><StatCard label="Received from group" value={inV} format={moneyShort} icon={<ArrowDownToLine size={22} />} tone="teal" delay={0.1} /><StatCard label="Linked documents" value={all.length * 2} icon={<FileText size={22} />} tone="violet" delay={0.15} sub="Invoices + bills" />
       </div>
@@ -249,7 +250,7 @@ function NewTransfer({ open, onClose }: { open: boolean; onClose: () => void }) 
   )
 }
 function TransferDetail({ t, onClose }: { t: Rec | null; onClose: () => void }) {
-  const app = useApp()
+  const app = useApp(); const perm = usePerm('inventory')
   if (!t) return null
   const co = (id?: string) => db.get('companies', id)!; const it = db.get('items', t.itemId)!; const mv = db.all('stockMoves').filter((m) => m.refId === t.id)
   const inv = db.get('invoices', t.invoiceId), bill = db.get('bills', t.billId)
@@ -257,7 +258,7 @@ function TransferDetail({ t, onClose }: { t: Rec | null; onClose: () => void }) 
     if (checkAvail(t.toCompanyId, [{ itemId: t.itemId, qty: t.qty }], t.id)) return toast.error(`${co(t.toCompanyId).name} has already used this stock and cannot return it.`)
     reverseTransfer(t); toast.success('Transfer reversed and linked documents removed'); onClose() }
   return (
-    <Modal open onClose={onClose} title={`Transfer ${t.no}`} subtitle={`${fmtDate(t.date)} · ${t.qty} × ${it.name}`} width="max-w-2xl" footer={<><Button variant="danger" size="sm" icon={<Trash2 size={15} />} onClick={reverse}>Reverse transfer</Button><Button variant="outline" onClick={onClose}>Close</Button></>}>
+    <Modal open onClose={onClose} title={`Transfer ${t.no}`} subtitle={`${fmtDate(t.date)} · ${t.qty} × ${it.name}`} width="max-w-2xl" footer={<>{perm.d && <Button variant="danger" size="sm" icon={<Trash2 size={15} />} onClick={reverse}>Reverse transfer</Button>}<Button variant="outline" onClick={onClose}>Close</Button></>}>
       <div className="grid sm:grid-cols-2 gap-4">
         {[[t.fromCompanyId, 'Seller', inv, 'Sales invoice', 'text-brand-700'], [t.toCompanyId, 'Buyer', bill, 'Purchase bill', 'text-teal-700']].map(([cid, role, doc, label, c]: any) => (
           <div key={role} className="rounded-2xl border border-line p-4"><p className="text-[11px] font-bold uppercase text-muted">{role}</p><p className="font-display font-bold mt-1">{co(cid).name}</p><div className="mt-3 pt-3 border-t border-dashed border-line text-sm space-y-1.5"><p className="flex justify-between"><span className="text-muted">{label}</span><b className={c}>{doc?.no}</b></p><p className="flex justify-between"><span className="text-muted">Amount (incl. GST)</span><b>{money(doc?.amount)}</b></p><p className="flex justify-between"><span className="text-muted">Stock</span><b className={role === 'Seller' ? 'text-rose-600' : 'text-emerald-600'}>{role === 'Seller' ? '−' : '+'}{t.qty} {it.unit}</b></p></div></div>

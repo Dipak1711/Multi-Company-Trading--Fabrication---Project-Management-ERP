@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Bell, Check, ChevronDown, ChevronRight, ChevronsUpDown, Command, LogOut, Menu, Search, X } from 'lucide-react'
-import { useApp, ROLE_MODULES, lowStock } from '../lib/domain'
+import { useApp, lowStock } from '../lib/domain'
+import { roleMods } from '../lib/perms'
 import { setSession, toast } from '../lib/store'
 import { cn, today } from '../lib/utils'
 import { Avatar, Modal } from '../components/ui'
@@ -59,7 +60,7 @@ function Notifications() {
 
 function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const app = useApp(); const nav = useNavigate(); const [q, setQ] = useState(''); const [sel, setSel] = useState(0)
-  const mods = ROLE_MODULES[app.role] || []
+  const mods = roleMods(app.role)
   const all = [{ path: '/home', label: 'Home Dashboard', group: 'Overview' }, ...FLAT.filter((f) => canSee(f, app.role, mods)).map((f) => ({ path: f.path, label: f.label, group: f.section.short + ' › ' + f.group.label }))]
   const res = all.filter((i) => (i.label + ' ' + i.group).toLowerCase().includes(q.toLowerCase())).slice(0, 9)
   useEffect(() => { setSel(0) }, [q]); useEffect(() => { if (open) setQ('') }, [open])

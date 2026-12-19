@@ -1,3 +1,4 @@
+import { usePerm } from '../lib/perms'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import ExcelJS from 'exceljs'
@@ -77,7 +78,7 @@ async function generate(t: Rec, flt: any, rows: Rec[]): Promise<{ buffer: ArrayB
 
 /* --------------------------------------------------------------- editor */
 function Editor({ t0, onClose }: { t0: Rec; onClose: () => void }) {
-  const app = useApp(); const [t, setT] = useState<Rec>(t0); const [tab, setTab] = useState<'setup' | 'map' | 'generate'>('setup'); const [wbSheets, setSheets] = useState<string[]>([]); const [busy, setBusy] = useState(false)
+  const app = useApp(); const perm = usePerm('studio'); const [t, setT] = useState<Rec>(t0); const [tab, setTab] = useState<'setup' | 'map' | 'generate'>('setup'); const [wbSheets, setSheets] = useState<string[]>([]); const [busy, setBusy] = useState(false)
   const [flt, setFlt] = useState<any>({ projectId: t0.projectId || '', woId: '', from: daysAgo(30), to: today() }); const [preview, setPreview] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null); const src = SOURCES[t.source || 'siteReports']; const dirty = JSON.stringify(t) !== JSON.stringify(db.get('reportTemplates', t.id))
   const set = (p: any) => setT((s: Rec) => ({ ...s, ...p }))
@@ -118,7 +119,7 @@ function Editor({ t0, onClose }: { t0: Rec; onClose: () => void }) {
   const pvCols = t.mode === 'upload' ? (t.mapping || []).filter((m: any) => m.field !== '#blank').map((m: any) => ({ h: m.header, f: m.field })) : (t.columns || []).map((c: any) => ({ h: c.header, f: c.field }))
   return (
     <motion.div initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><button onClick={onClose} className="text-sm font-semibold text-muted hover:text-brand-700">← Templates</button><h2 className="font-display font-extrabold text-xl">{t.name || 'Untitled template'}</h2><Badge tone={t.mode === 'upload' ? 'gold' : 'blue'} dot={false}>{t.mode === 'upload' ? 'Client Excel format' : 'Built in Studio'}</Badge></div><div className="flex gap-2"><Tabs value={tab} onChange={setTab as any} tabs={tabs as any} /><Button onClick={save} icon={<Save size={16} />} variant={dirty ? 'primary' : 'outline'}>{dirty ? 'Save changes' : 'Saved'}</Button></div></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><button onClick={onClose} className="text-sm font-semibold text-muted hover:text-brand-700">← Templates</button><h2 className="font-display font-extrabold text-xl">{t.name || 'Untitled template'}</h2><Badge tone={t.mode === 'upload' ? 'gold' : 'blue'} dot={false}>{t.mode === 'upload' ? 'Client Excel format' : 'Built in Studio'}</Badge></div><div className="flex gap-2"><Tabs value={tab} onChange={setTab as any} tabs={tabs as any} />{perm.e && <Button onClick={save} icon={<Save size={16} />} variant={dirty ? 'primary' : 'outline'}>{dirty ? 'Save changes' : 'Saved'}</Button>}</div></div>
       <AnimatePresence mode="wait"><motion.div key={tab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
         {tab === 'setup' && <Card className="p-6"><div className="grid sm:grid-cols-2 gap-5">
           <FieldWrap label="Template name" required><input className="input" value={t.name || ''} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Daily Progress – Municipal Board" /></FieldWrap>
@@ -180,7 +181,7 @@ function Editor({ t0, onClose }: { t0: Rec; onClose: () => void }) {
 
 /* ------------------------------------------------------------- Studio page */
 export default function ReportStudio() {
-  const app = useApp(); const [edit, setEdit] = useState<string | null>(null); const [open, setOpen] = useState(false); const [nv, setNv] = useState({ name: '', clientName: '', mode: 'builder' })
+  const app = useApp(); const perm = usePerm('studio'); const [edit, setEdit] = useState<string | null>(null); const [open, setOpen] = useState(false); const [nv, setNv] = useState({ name: '', clientName: '', mode: 'builder' })
   const tpls = app.scoped('reportTemplates'); const cur = app.d.reportTemplates.find((t) => t.id === edit)
   const create = () => {
     if (!nv.name.trim()) return toast.error('Enter a template name'); const cid = app.isAll ? app.allowed[0]?.id : app.cid
@@ -193,7 +194,7 @@ export default function ReportStudio() {
   const byClient = Object.entries(tpls.reduce((m: any, t) => ((m[t.clientName || 'General'] ||= []).push(t), m), {}))
   return (
     <div>
-      <PageHeader title="Custom Report Studio" icon={<FileSpreadsheet size={22} />} subtitle="Give every client their report in their own Excel format — upload once, generate daily" actions={<><a href="/samples/Client_Daily_Progress_Format.xlsx" download><Button variant="outline" icon={<Download size={16} />}>Sample client format</Button></a><Button icon={<FilePlus2 size={17} />} onClick={() => setOpen(true)}>New client template</Button></>} />
+      <PageHeader title="Custom Report Studio" icon={<FileSpreadsheet size={22} />} subtitle="Give every client their report in their own Excel format — upload once, generate daily" actions={<><a href="/samples/Client_Daily_Progress_Format.xlsx" download><Button variant="outline" icon={<Download size={16} />}>Sample client format</Button></a>{perm.a && <Button icon={<FilePlus2 size={17} />} onClick={() => setOpen(true)}>New client template</Button>}</>} />
       <div className="grid sm:grid-cols-3 gap-4 mb-6">{[[FileUp, '1 · Upload', 'Upload the client\'s Excel once, or build a format here'], [Wand2, '2 · Map', 'Match Excel columns to ERP fields — we suggest the matches'], [FileSpreadsheet, '3 · Generate', 'Pick project & dates. Get the client\'s sheet, filled in']].map(([I, t, s]: any, i) => <motion.div key={t} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }} className="card p-5 flex gap-4"><div className="size-11 rounded-2xl bg-gradient-to-br from-brand-600 to-navy-800 text-white grid place-items-center shrink-0"><I size={20} /></div><div><p className="font-display font-bold">{t}</p><p className="text-sm text-muted mt-0.5">{s}</p></div></motion.div>)}</div>
       {!tpls.length ? <Card><Empty title="No client templates yet" hint="Create a template for each client who needs reports in their own format." action={<Button icon={<Plus size={16} />} onClick={() => setOpen(true)}>New client template</Button>} /></Card> :
         byClient.map(([client, list]: any) => (
@@ -203,7 +204,7 @@ export default function ReportStudio() {
                 <div className="flex items-start justify-between"><div className={cn('size-12 rounded-2xl grid place-items-center', t.mode === 'upload' ? 'bg-emerald-50 text-emerald-600' : 'bg-brand-50 text-brand-600')}><FileSpreadsheet size={24} /></div><Badge tone={t.mode === 'upload' ? 'green' : 'blue'} dot={false}>{t.mode === 'upload' ? 'Client Excel' : 'Studio format'}</Badge></div>
                 <h3 className="font-display font-bold mt-4 leading-snug">{t.name}</h3><p className="text-sm text-muted mt-1">{SOURCES[t.source]?.label} · {t.mode === 'upload' ? `${(t.mapping || []).filter((m: any) => m.field !== '#blank').length} mapped columns` : `${(t.columns || []).length} columns`}</p>
                 {t.fileName && <p className="text-xs text-slate-500 mt-1 truncate">📎 {t.fileName}</p>}
-                <div className="mt-auto pt-5 flex items-center gap-2"><Button size="sm" className="flex-1" onClick={() => setEdit(t.id)}>Open & generate</Button><button title="Duplicate" onClick={() => dup(t)} className="size-9 rounded-xl grid place-items-center bg-slate-100 text-slate-500 hover:bg-brand-50 hover:text-brand-600"><Copy size={15} /></button><button title="Delete" onClick={() => del(t)} className="size-9 rounded-xl grid place-items-center bg-slate-100 text-slate-500 hover:bg-rose-50 hover:text-rose-600"><Trash2 size={15} /></button></div>
+                <div className="mt-auto pt-5 flex items-center gap-2"><Button size="sm" className="flex-1" onClick={() => setEdit(t.id)}>Open & generate</Button>{perm.a && <button title="Duplicate" onClick={() => dup(t)} className="size-9 rounded-xl grid place-items-center bg-slate-100 text-slate-500 hover:bg-brand-50 hover:text-brand-600"><Copy size={15} /></button>}{perm.d && <button title="Delete" onClick={() => del(t)} className="size-9 rounded-xl grid place-items-center bg-slate-100 text-slate-500 hover:bg-rose-50 hover:text-rose-600"><Trash2 size={15} /></button>}</div>
                 <p className="text-[11px] text-muted mt-3 flex items-center gap-1.5"><Layers size={12} />{n} report{n === 1 ? '' : 's'} generated</p>
               </Card></motion.div>) })}</div></div>))}
       <Modal open={open} onClose={() => setOpen(false)} title="New client template" subtitle="One template per client format" width="max-w-lg" footer={<><Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={create} icon={<Check size={16} />}>Create template</Button></>}>
