@@ -1,11 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { motion } from 'framer-motion'
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, MoreHorizontal, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { ChevronDown, Filter, X as XIcon, ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, MoreHorizontal, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { db, confirmDialog, toast, type Rec } from '../lib/store'
 import { useApp, nextNo } from '../lib/domain'
 import { cn, fmtDate, money, num } from '../lib/utils'
 import { exportXlsx } from '../lib/exporter'
-import { Badge, Button, Card, Empty, Modal, PageHeader, StatCard } from './ui'
+import { Badge, Button, Card, Empty, Modal, PageHeader, StatCard, toneOf, TONE_CLASS } from './ui'
 import { COL_MODULE, usePerm } from '../lib/perms'
 import { Eye } from 'lucide-react'
 import { FormBody, Thumbs, initialValues, validate, type FieldDef } from './forms'
@@ -43,6 +43,11 @@ export const rawValue = (c: ColDef, r: Rec, app: any) => (c.value ? c.value(r, a
 export function DataTable({ columns, rows, app, pageSize = 12, onRowClick, rowActions, toolbar, filters, searchText, defaultSort, empty, exportName, title }: { columns: ColDef[]; rows: Rec[]; app: any; pageSize?: number; onRowClick?: (r: Rec) => void; rowActions?: (r: Rec) => ReactNode; toolbar?: ReactNode; filters?: { key: string; label: string; options: string[] }[]; searchText?: (r: Rec) => string; defaultSort?: { key: string; dir: 'asc' | 'desc' }; empty?: ReactNode; exportName?: string; title?: string }) {
   const [q, setQ] = useState(''); const [page, setPage] = useState(0); const [sort, setSort] = useState(defaultSort || null); const [fv, setFv] = useState<Record<string, string>>({})
   const cols = columns.filter((c) => !(c.hideOnAll && !app.isAll) )
+  const statusFilter = filters?.find((f) => f.key === 'status' && f.options.length <= 8) || null
+  const others = filters?.filter((f) => f !== statusFilter)
+  const activeCount = Object.values(fv).filter(Boolean).length
+  const DOT: Record<string, string> = { green: 'bg-emerald-500', amber: 'bg-amber-500', red: 'bg-rose-500', blue: 'bg-brand-500', slate: 'bg-slate-400', violet: 'bg-violet-500', gold: 'bg-gold-500', teal: 'bg-teal-500', sky: 'bg-sky-500', orange: 'bg-orange-500', pink: 'bg-pink-500' }
+  const statusBase = useMemo(() => (q.trim() ? rows.filter((x) => (searchText ? searchText(x) : cols.map((c) => String(rawValue(c, x, app))).join(' ') + ' ' + JSON.stringify(x).slice(0, 400)).toLowerCase().includes(q.toLowerCase())) : rows), [rows, q])
   const filtered = useMemo(() => {
     let r = rows
     if (q.trim()) { const s = q.toLowerCase(); r = r.filter((x) => (searchText ? searchText(x) : cols.map((c) => String(rawValue(c, x, app))).join(' ') + ' ' + JSON.stringify(x).slice(0, 400)).toLowerCase().includes(s)) }
@@ -55,24 +60,34 @@ export function DataTable({ columns, rows, app, pageSize = 12, onRowClick, rowAc
   const doExport = () => exportXlsx(exportName || title || 'export', title || 'Export', cols.map((c) => ({ key: c.key, label: c.label, align: c.align === 'right' ? 'right' : 'left', fmt: c.type === 'money' ? 'money' : 'num' })), filtered.map((r) => Object.fromEntries(cols.map((c) => [c.key, rawValue(c, r, app)]))))
   return (
     <Card className="overflow-hidden print-area">
-      <div className="p-4 flex flex-wrap items-center gap-2.5 border-b border-line no-print">
-        <div className="relative flex-1 min-w-[200px] max-w-sm"><Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" /><input value={q} onChange={(e) => { setQ(e.target.value); setPage(0) }} placeholder="Search…" className="input !pl-10 !py-2.5 bg-slate-50 border-transparent focus:bg-white" /></div>
-        {filters?.map((f) => (
-          <select key={f.key} className="input !w-auto !py-2.5 bg-slate-50 border-transparent text-slate-600 font-medium" value={fv[f.key] || ''} onChange={(e) => { setFv({ ...fv, [f.key]: e.target.value }); setPage(0) }}><option value="">{f.label}: All</option>{f.options.map((o) => <option key={o}>{o}</option>)}</select>
-        ))}
-        <div className="ml-auto flex items-center gap-2">{toolbar}<Button variant="outline" size="sm" icon={<Download size={15} />} onClick={doExport}>Excel</Button></div>
+      <div className="p-4 border-b border-line no-print space-y-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative flex-1 min-w-[220px] max-w-sm"><Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" /><input value={q} onChange={(e) => { setQ(e.target.value); setPage(0) }} placeholder="Search anything…" className="input !pl-10 !pr-9 !py-2.5 bg-slate-50 border-transparent focus:bg-white" />{q && <button onClick={() => setQ('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 size-6 rounded-full grid place-items-center text-slate-400 hover:bg-slate-200"><XIcon size={13} /></button>}</div>
+          {others?.map((f) => { const on = !!fv[f.key]; return (
+            <div key={f.key} className="relative"><Filter size={13} className={cn('absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none', on ? 'text-brand-600' : 'text-slate-400')} />
+              <select className={cn('h-10 pl-8 pr-8 rounded-xl border text-[13px] font-semibold appearance-none outline-none cursor-pointer transition', on ? 'bg-brand-50 border-brand-300 text-brand-700' : 'bg-white border-line text-slate-600 hover:border-brand-200')} value={fv[f.key] || ''} onChange={(e) => { setFv({ ...fv, [f.key]: e.target.value }); setPage(0) }}><option value="">{f.label}: All</option>{f.options.map((o) => <option key={o} value={o}>{o}</option>)}</select>
+              <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" /></div>) })}
+          {(activeCount > 0 || q) && <button onClick={() => { setFv({}); setQ(''); setPage(0) }} className="h-10 px-3 rounded-xl text-[13px] font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-1.5"><XIcon size={14} />Clear filters</button>}
+          <div className="ml-auto flex items-center gap-2.5"><span className="text-[12.5px] text-muted hidden md:block"><b className="text-ink">{filtered.length}</b> {filtered.length === 1 ? 'record' : 'records'}</span>{toolbar}<Button variant="outline" size="sm" icon={<Download size={15} />} onClick={doExport}>Excel</Button></div>
+        </div>
+        {statusFilter && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={() => { setFv({ ...fv, [statusFilter.key]: '' }); setPage(0) }} className={cn('h-8 px-3 rounded-full text-[12.5px] font-semibold border transition flex items-center gap-1.5', !fv[statusFilter.key] ? 'bg-navy-900 text-white border-navy-900' : 'bg-white border-line text-slate-600 hover:border-slate-300')}>All<span className={cn('text-[11px] px-1.5 rounded-full', !fv[statusFilter.key] ? 'bg-white/20' : 'bg-slate-100')}>{statusBase.length}</span></button>
+            {statusFilter.options.map((o) => { const on = fv[statusFilter.key] === o; const n = statusBase.filter((r) => String(r[statusFilter.key]) === o).length; return (
+              <button key={o} onClick={() => { setFv({ ...fv, [statusFilter.key]: on ? '' : o }); setPage(0) }} className={cn('h-8 px-3 rounded-full text-[12.5px] font-semibold ring-1 ring-inset transition flex items-center gap-1.5', on ? TONE_CLASS[toneOf(o)] + ' shadow-sm' : 'bg-white ring-line text-slate-600 hover:ring-slate-300')}><span className={cn('size-2 rounded-full', on ? 'bg-current' : DOT[toneOf(o)])} />{o}<span className={cn('text-[11px] px-1.5 rounded-full', on ? 'bg-white/60' : 'bg-slate-100')}>{n}</span></button>) })}
+          </div>)}
       </div>
       <div className="table-wrap">
         <table className="tbl">
           <thead><tr>{cols.map((c) => (
             <th key={c.key} className={cn(c.align === 'right' && 'text-right', 'select-none cursor-pointer hover:text-ink')} onClick={() => toggle(c.key)}>
               <span className="inline-flex items-center gap-1">{c.label}{sort?.key === c.key && (sort.dir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}</span>
-            </th>))}{rowActions && <th className="w-24 no-print" />}</tr></thead>
+            </th>))}{rowActions && <th className="w-24 no-print sticky right-0 !bg-slate-50" />}</tr></thead>
           <tbody>
             {view.map((r, i) => (
               <motion.tr key={r.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 12) * 0.02, duration: 0.3 }} onClick={() => onRowClick?.(r)} className={onRowClick ? 'cursor-pointer' : ''}>
                 {cols.map((c) => <td key={c.key} className={cn(c.align === 'right' && 'text-right', c.className)}>{cellValue(c, r, app)}</td>)}
-                {rowActions && <td className="no-print text-right" onClick={(e) => e.stopPropagation()}>{rowActions(r)}</td>}
+                {rowActions && <td className="no-print text-right sticky right-0 bg-white shadow-[-10px_0_10px_-10px_rgba(15,27,51,.12)]" onClick={(e) => e.stopPropagation()}>{rowActions(r)}</td>}
               </motion.tr>
             ))}
           </tbody>
@@ -152,9 +167,9 @@ export function CrudPage({ cfg }: { cfg: CrudConfig }) {
         empty={<Empty title={cfg.empty?.title || `No ${cfg.title.toLowerCase()} yet`} hint={cfg.empty?.hint || `Create your first ${cfg.singular.toLowerCase()} to get started.`} action={canAdd ? <Button icon={<Plus size={16} />} onClick={openNew}>New {cfg.singular}</Button> : undefined} />}
         rowActions={(r) => {
           const extra = (cfg.actions?.(r, app) || []).filter((a) => canEditAny || /download|pdf/i.test(a.label))
-          return <div className="inline-flex items-center gap-0.5">
-            {canEditAny && (cfg.canEdit ? cfg.canEdit(r) : true) && <button title="Edit" onClick={() => openEdit(r)} className="size-8 rounded-lg grid place-items-center text-slate-400 hover:bg-brand-50 hover:text-brand-600 transition"><Pencil size={15} /></button>}
-            {canDelAny && <button title="Delete" onClick={() => remove(r)} className="size-8 rounded-lg grid place-items-center text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"><Trash2 size={15} /></button>}
+          return <div className="inline-flex items-center gap-1.5">
+            {canEditAny && (cfg.canEdit ? cfg.canEdit(r) : true) && <button title="Edit" onClick={() => openEdit(r)} className="size-8 rounded-lg grid place-items-center bg-brand-50 text-brand-600 hover:bg-brand-100 hover:scale-110 transition"><Pencil size={15} /></button>}
+            {canDelAny && <button title="Delete" onClick={() => remove(r)} className="size-8 rounded-lg grid place-items-center bg-rose-50 text-rose-500 hover:bg-rose-100 hover:scale-110 transition"><Trash2 size={15} /></button>}
             {extra.length > 0 && <RowMenu actions={extra} />}
           </div>
         }} />

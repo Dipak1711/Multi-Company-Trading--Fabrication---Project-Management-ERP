@@ -26,15 +26,18 @@ export function Button({ variant = 'primary', size = 'md', icon, loading, classN
 /* ------------------------------------------------------------- Badge */
 const TONES: Record<string, string> = {
   green: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15', amber: 'bg-amber-50 text-amber-700 ring-amber-600/20', red: 'bg-rose-50 text-rose-700 ring-rose-600/15',
-  blue: 'bg-brand-50 text-brand-700 ring-brand-600/15', slate: 'bg-slate-100 text-slate-600 ring-slate-500/10', violet: 'bg-violet-50 text-violet-700 ring-violet-600/15', gold: 'bg-gold-100 text-gold-600 ring-gold-500/25', teal: 'bg-teal-50 text-teal-700 ring-teal-600/15',
+  blue: 'bg-brand-50 text-brand-700 ring-brand-600/15', slate: 'bg-slate-100 text-slate-600 ring-slate-500/10', violet: 'bg-violet-50 text-violet-700 ring-violet-600/15', sky: 'bg-sky-50 text-sky-700 ring-sky-600/15', orange: 'bg-orange-50 text-orange-700 ring-orange-600/20', pink: 'bg-pink-50 text-pink-700 ring-pink-600/15', gold: 'bg-gold-100 text-gold-600 ring-gold-500/25', teal: 'bg-teal-50 text-teal-700 ring-teal-600/15',
 }
 const STATUS_TONE: Record<string, string> = {
   Active: 'green', Approved: 'green', Paid: 'green', Completed: 'green', Delivered: 'green', Received: 'green', Done: 'green', Present: 'green', Won: 'green', Accepted: 'green', Closed: 'slate', Reimbursed: 'green', Processed: 'blue', 'Completed Today': 'green', Open: 'blue',
   Pending: 'amber', Partial: 'amber', 'In Progress': 'blue', Sent: 'blue', Planned: 'slate', Draft: 'slate', Planning: 'violet', New: 'blue', Contacted: 'violet', Qualified: 'teal', Proposal: 'gold', 'Half Day': 'amber', 'On Hold': 'amber', Delayed: 'amber', 'Weather Hold': 'violet', Medium: 'amber',
-  Rejected: 'red', Overdue: 'red', Unpaid: 'red', Lost: 'red', Absent: 'red', Cancelled: 'red', Expired: 'red', High: 'red', Low: 'slate', Missed: 'red', Stopped: 'red', 'Paid Leave': 'violet', Permanent: 'blue', Contract: 'gold', Inactive: 'slate', Low_: 'slate',
+  Rejected: 'red', Overdue: 'red', Unpaid: 'red', Lost: 'red', Absent: 'red', Cancelled: 'red', Expired: 'red', High: 'red', Low: 'slate', Missed: 'red', Stopped: 'red', 'Paid Leave': 'violet', Permanent: 'blue', Contract: 'gold', Inactive: 'slate', Low_: 'slate', Passed: 'green', Rework: 'amber', Healthy: 'green', 'Low stock': 'amber', 'Out of stock': 'red', Ongoing: 'green', 'On track': 'green', 'Super Admin': 'gold', 'Company Admin': 'violet', 'Accounts Manager': 'teal', 'Purchase Manager': 'orange', 'Sales Manager': 'blue', 'Project Manager': 'green', 'Site Engineer': 'sky', 'Fabrication Supervisor': 'pink', 'Store Manager': 'amber', Rejected_: 'red', Day: 'sky', Night: 'violet', Cash: 'green', Account: 'blue', HDPE: 'blue', uPVC: 'teal', MS: 'slate', DI: 'violet', GI: 'sky', CPVC: 'pink', Bank: 'blue', Call: 'blue', Visit: 'green', Email: 'violet', Meeting: 'orange', WhatsApp: 'green', Referral: 'teal',
 }
+const HASH_TONES = ['blue', 'teal', 'violet', 'orange', 'sky', 'pink', 'green', 'amber']
+export const toneOf = (label: string) => STATUS_TONE[label] || HASH_TONES[[...label].reduce((a, c) => a + c.charCodeAt(0), 0) % HASH_TONES.length]
+export const TONE_CLASS = TONES
 export function Badge({ children, tone, dot = true, className }: { children: ReactNode; tone?: string; dot?: boolean; className?: string }) {
-  const t = tone || STATUS_TONE[String(children)] || 'slate'
+  const t = tone || toneOf(String(children))
   return (
     <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-[3px] text-[11.5px] font-semibold ring-1 ring-inset whitespace-nowrap', TONES[t], className)}>
       {dot && <span className="size-1.5 rounded-full bg-current opacity-80" />}{children}

@@ -100,7 +100,7 @@ export function LinesEditor({ value = [], onChange, gstPct = 18, cfg, companyId,
             <input className="input !py-2" type="number" min={0} placeholder="Qty" value={l.qty ?? ''} onChange={(e) => set(i, { qty: e.target.value === '' ? '' : +e.target.value })} />
             <input className="input !py-2" type="number" min={0} placeholder="Rate" value={l.rate ?? ''} onChange={(e) => set(i, { rate: e.target.value === '' ? '' : +e.target.value })} />
             <div className="text-right font-semibold text-sm pt-2.5 col-span-1">{money(lineTotal(l))}</div>
-            <button type="button" onClick={() => onChange(value.filter((_, j) => j !== i))} className="size-8 rounded-lg grid place-items-center text-slate-400 hover:bg-rose-50 hover:text-rose-600 justify-self-end"><Trash2 size={15} /></button>
+            <button type="button" onClick={() => onChange(value.filter((_, j) => j !== i))} className="size-8 rounded-lg grid place-items-center bg-rose-50 text-rose-500 hover:bg-rose-100 justify-self-end"><Trash2 size={15} /></button>
           </div>
         ))}
         <button type="button" onClick={() => onChange([...value, { qty: 1, rate: 0, desc: '' }])} className="flex items-center gap-1.5 text-sm font-semibold text-brand-600 hover:text-brand-800 px-1 py-1"><Plus size={16} />Add line</button>
