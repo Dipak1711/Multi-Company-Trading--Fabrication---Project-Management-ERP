@@ -348,7 +348,7 @@ function desktop_(rows: Rec[], isRep: boolean, actions: (r: Rec) => ReactNode, s
       <div className="md:hidden divide-y divide-line">
         {rows.map((r) => isRep ? (
           <div key={r.id} onClick={() => setView(r)} className="p-4 flex items-center gap-3 active:bg-slate-50">
-            <div className="flex-1 min-w-0"><p className="font-semibold">{fmtDate(r.date)}</p><p className="text-xs text-muted truncate">{db.get('projects', r.projectId)?.code} · {db.get('workOrders', r.woId)?.woNumber}</p><div className="flex items-center gap-3 mt-2"><b className="font-display">{num(r.metersToday)} m</b><span className="text-xs text-muted">{r.manpower} workers</span><Badge>{r.status}</Badge></div></div>
+            <div className="flex-1 min-w-0"><p className="font-semibold">{fmtDate(r.date)}</p><p className="text-xs text-muted truncate">{db.get('projects', r.projectId)?.code} · {db.get('workOrders', r.woId)?.woNumber}</p><div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-2"><b className="font-display whitespace-nowrap">{num(r.metersToday)} m</b><span className="text-xs text-muted whitespace-nowrap">{r.manpower} workers</span><Badge>{r.status}</Badge></div></div>
             <div onClick={(e) => e.stopPropagation()}>{actions(r)}</div>
           </div>
         ) : (() => { const I = CAT_ICONS[r.category] || FileText; return (

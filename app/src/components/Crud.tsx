@@ -84,7 +84,17 @@ export function DataTable({ columns, rows, app, pageSize = 12, onRowClick, rowAc
           </div>)}
       </div>
       <div className="table-wrap">
-        <table className="tbl">
+        <div className="sm:hidden divide-y divide-line">
+          {view.map((r) => { const ti = Math.max(0, cols.findIndex((c) => c.label !== 'Company')); const t = cols[ti], st = cols.filter((_, i) => i !== ti)[0]; const rest = cols.filter((c) => c !== t && c !== st).slice(0, 6); return (
+            <div key={r.id} onClick={() => onRowClick?.(r)} className={cn('p-4', onRowClick && 'active:bg-slate-50 cursor-pointer')}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1"><div className="font-bold text-[15px] leading-snug text-ink break-words">{t && cellValue(t, r, app)}</div>{st && <div className="text-[13px] text-muted mt-0.5 break-words">{cellValue(st, r, app)}</div>}</div>
+                {rowActions && <div className="no-print shrink-0" onClick={(e) => e.stopPropagation()}>{rowActions(r)}</div>}
+              </div>
+              {rest.length > 0 && <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 mt-3 pt-3 border-t border-dashed border-line">{rest.map((c) => <div key={c.key} className="min-w-0"><dt className="text-[10.5px] uppercase tracking-wide text-slate-400 font-semibold">{c.label}</dt><dd className="text-[13px] text-slate-700 mt-0.5 break-words">{cellValue(c, r, app)}</dd></div>)}</dl>}
+            </div>) })}
+        </div>
+        <table className="tbl hidden sm:table">
           <thead><tr>{cols.map((c) => (
             <th key={c.key} className={cn(c.align === 'right' && 'text-right', 'select-none cursor-pointer hover:text-ink')} onClick={() => toggle(c.key)}>
               <span className="inline-flex items-center gap-1">{c.label}{sort?.key === c.key && (sort.dir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}</span>

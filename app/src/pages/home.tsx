@@ -173,10 +173,10 @@ export default function Home() {
         <div className="flex items-center justify-between mb-4"><div><h2 className="font-display font-bold text-[16px] leading-tight">Quick actions</h2><p className="text-xs text-muted mt-0.5">Create a new record in one click</p></div></div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
           {quick.map((q) => { const [c1, bg] = COL[q.c]; return (
-            <Link key={q.label} to={q.to} style={{ ['--c' as any]: c1 }} className="group flex items-center gap-3 px-3 h-12 rounded-xl border border-line bg-white hover:border-[var(--c)] hover:bg-slate-50/70 hover:shadow-sm transition-all duration-200">
+            <Link key={q.label} to={q.to} style={{ ['--c' as any]: c1 }} className="group flex items-center gap-3 px-2.5 sm:px-3 min-h-12 py-1.5 rounded-xl border border-line bg-white hover:border-[var(--c)] hover:bg-slate-50/70 hover:shadow-sm transition-all duration-200">
               <span className="size-8 rounded-lg grid place-items-center shrink-0 transition-all duration-200 group-hover:bg-[var(--c)] group-hover:text-white" style={{ background: bg, color: c1 }}><q.icon size={15} /></span>
-              <span className="text-[13px] font-medium leading-tight text-slate-700 group-hover:text-ink flex-1 truncate">{q.label}</span>
-              <ChevronRight size={14} className="text-slate-300 group-hover:text-[var(--c)] group-hover:translate-x-0.5 transition-all shrink-0" />
+              <span className="text-[13px] font-medium leading-tight text-slate-700 group-hover:text-ink flex-1 sm:truncate">{q.label}</span>
+              <ChevronRight size={14} className="hidden sm:block text-slate-300 group-hover:text-[var(--c)] group-hover:translate-x-0.5 transition-all shrink-0" />
             </Link>) })}
         </div>
       </Card>}
@@ -197,7 +197,7 @@ export default function Home() {
         {can('accounts', 'crm', 'purchase') && <Card className="xl:col-span-2"><CardHeader title="Sales vs purchases" subtitle={`${fyLabel} · by month`} icon={<Activity size={18} />} />
           <div className="px-3 sm:px-4 pb-4">{hasSales ? <Bars data={X.series} height={250} series={[{ key: 'sales', label: 'Sales', color: PALETTE[0] }, { key: 'purchases', label: 'Purchases', color: PALETTE[1] }]} /> : <NoData />}</div></Card>}
         {can('accounts') && app.allowed.length > 1 && <Card><CardHeader title="Revenue by company" subtitle={fyLabel} icon={<Building2 size={18} />} />
-          <div className="px-4 pb-4">{X.companies.some(({ l }) => l.revenue > 0) ? <Donut height={250} money data={X.companies.filter(({ l }) => l.revenue > 0).map(({ c, l }, i) => ({ name: c.short, value: l.revenue, color: c.color || PALETTE[i] }))} center={{ label: 'Group revenue', value: moneyShort(X.companies.reduce((a, { l }) => a + l.revenue, 0)) }} /> : <NoData />}</div></Card>}
+          <div className="px-4 pb-4">{X.companies.some(({ l }) => l.revenue > 0) ? <Donut height={220} money data={X.companies.filter(({ l }) => l.revenue > 0).map(({ c, l }, i) => ({ name: c.short, value: l.revenue, color: c.color || PALETTE[i] }))} center={{ label: 'Group revenue', value: moneyShort(X.companies.reduce((a, { l }) => a + l.revenue, 0)) }} /> : <NoData />}</div></Card>}
       </div>
 
       <div className="grid xl:grid-cols-3 gap-4 sm:gap-5 mb-6">

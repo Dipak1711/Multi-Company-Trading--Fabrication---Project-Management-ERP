@@ -71,15 +71,15 @@ export function CountUp({ value, format }: { value: number; format: (n: number) 
 export function StatCard({ label, value, format = (n) => String(Math.round(n)), icon, tone = 'blue', sub, delay = 0, trend }: { label: string; value: number; format?: (n: number) => string; icon: ReactNode; tone?: 'blue' | 'gold' | 'green' | 'red' | 'violet' | 'teal' | 'navy'; sub?: ReactNode; delay?: number; trend?: number }) {
   const tones = { blue: 'bg-brand-50 text-brand-600', gold: 'bg-gold-100 text-gold-600', green: 'bg-emerald-50 text-emerald-600', red: 'bg-rose-50 text-rose-600', violet: 'bg-violet-50 text-violet-600', teal: 'bg-teal-50 text-teal-600', navy: 'bg-navy-900 text-white' }
   return (
-    <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay, duration: 0.5, ease: [0.16, 1, 0.3, 1] }} className="card card-hover p-5 relative overflow-hidden group">
+    <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay, duration: 0.5, ease: [0.16, 1, 0.3, 1] }} className="card card-hover p-4 sm:p-5 relative overflow-hidden group">
       <div className="absolute -right-8 -top-8 size-28 rounded-full bg-gradient-to-br from-brand-100/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
       <div className="flex items-start justify-between relative">
         <div className="min-w-0">
           <p className="text-[12px] font-semibold text-muted uppercase tracking-wide">{label}</p>
-          <p className="font-display font-extrabold text-[26px] leading-tight mt-1.5 text-ink truncate"><CountUp value={value} format={format} /></p>
+          <p className="font-display font-extrabold text-[21px] sm:text-[26px] leading-tight mt-1.5 text-ink truncate"><CountUp value={value} format={format} /></p>
           {sub && <p className="text-xs text-muted mt-1.5 flex items-center gap-1.5">{trend !== undefined && <span className={cn('font-bold', trend >= 0 ? 'text-emerald-600' : 'text-rose-600')}>{trend >= 0 ? '▲' : '▼'} {Math.abs(trend)}%</span>}{sub}</p>}
         </div>
-        <div className={cn('size-11 rounded-2xl grid place-items-center shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3', tones[tone])}>{icon}</div>
+        <div className={cn('size-9 sm:size-11 rounded-xl sm:rounded-2xl grid place-items-center shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3', tones[tone])}>{icon}</div>
       </div>
     </motion.div>
   )
