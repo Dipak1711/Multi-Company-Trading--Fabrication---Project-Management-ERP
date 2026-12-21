@@ -1,15 +1,15 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import { AlertTriangle, ArrowDownLeft as ArrowDownLeft2, ArrowRight, Banknote, Boxes, Factory, HardHat, IndianRupee, Lock, Package, Ruler, ShoppingCart, TrendingUp, Truck, Users, Wallet, Layers } from 'lucide-react'
-import { useApp, stockByItem, projectStats, woStats } from '../lib/domain'
+import { AnimatePresence, motion } from 'framer-motion'
+import { AlertTriangle, ArrowDownLeft as ArrowDownLeft2, ArrowRight, Banknote, Boxes, Factory, HardHat, IndianRupee, Lock, Package, Ruler, ShoppingCart, TrendingUp, Truck, Users, Wallet, Layers, BarChart3, Building2, CalendarDays, CheckCircle2, ChevronDown, ClipboardCheck, FileText, Plus, UserPlus } from 'lucide-react'
+import { useApp, stockByItem, projectStats, woStats, lowStock, payState } from '../lib/domain'
 import { roleMods } from '../lib/perms'
 import { ledger, monthly } from '../lib/finance'
 import { useAlerts } from '../lib/alerts'
-import { db } from '../lib/store'
-import { groupBy, money, moneyShort, monthLabel, num, sum } from '../lib/utils'
+import { db, setSession, toast } from '../lib/store'
+import { cn, groupBy, money, moneyShort, monthLabel, num, sum } from '../lib/utils'
 import { Card, CardHeader, CountUp, Progress, Reveal, StatCard } from '../components/ui'
-import { AreaTrend, PALETTE } from '../components/charts'
+import { Bars, PALETTE } from '../components/charts'
 import { NAV, canSee } from '../layout/nav'
 
 export function useDivisionStats() {
@@ -44,95 +44,163 @@ export const Spark = ({ data, color }: { data: number[]; color: string }) => (
 )
 const delta = (arr: number[]) => { const a = arr[arr.length - 1] || 0, b = arr[arr.length - 2] || 0; return b ? Math.round(((a - b) / b) * 100) : 0 }
 
+/* ===================================================================== helpers */
+const D = (x: string) => new Date(x + 'T00:00:00Z')
+const iso = (d: Date) => d.toISOString().slice(0, 10)
+const addDays = (x: string, n: number) => { const d = D(x); d.setUTCDate(d.getUTCDate() + n); return iso(d) }
+const diffDays = (x: string, y: string) => Math.round((D(y).getTime() - D(x).getTime()) / 864e5)
+const inR = (d: string | undefined, r: { from: string; to: string }) => !!d && d >= r.from && d <= r.to
+const fyStartOf = (t: string) => { const y = +t.slice(0, 4), m = +t.slice(5, 7); return m >= 4 ? y : y - 1 }
+type Preset = 'fy' | 'quarter' | 'month'
+function rangeFor(fy: number, preset: Preset) {
+  const full = { from: `${fy}-04-01`, to: `${fy + 1}-03-31` }; const t = today()
+  if (preset === 'fy') return full
+  const ref = t < full.from ? full.from : t > full.to ? full.to : t; const y = +ref.slice(0, 4), m = +ref.slice(5, 7)
+  if (preset === 'month') return { from: `${ref.slice(0, 7)}-01`, to: iso(new Date(Date.UTC(y, m, 0))) }
+  const qs = [4, 7, 10, 1].filter((q) => q <= m).pop() || 1
+  return { from: `${y}-${String(qs).padStart(2, '0')}-01`, to: iso(new Date(Date.UTC(y, qs + 2, 0))) }
+}
+const prevOf = (r: { from: string; to: string }) => { const n = diffDays(r.from, r.to) + 1; return { from: addDays(r.from, -n), to: addDays(r.from, -1) } }
+const monthsIn = (r: { from: string; to: string }) => { const out: string[] = []; const end = r.to < today() ? r.to : today(); let y = +r.from.slice(0, 4), m = +r.from.slice(5, 7); while (`${y}-${String(m).padStart(2, '0')}` <= end.slice(0, 7) && out.length < 14) { out.push(`${y}-${String(m).padStart(2, '0')}`); m++; if (m > 12) { m = 1; y++ } } return out }
+const pctChange = (cur: number, prev: number) => (prev && isFinite(prev) ? Math.round(((cur - prev) / Math.abs(prev)) * 100) : null)
+const ST_DONE = ['Delivered', 'Completed', 'Cancelled', 'Closed', 'Received', 'Rejected', 'Accepted', 'Expired', 'Converted']
+function Delta({ v, invert }: { v: number | null; invert?: boolean }) {
+  if (v === null) return null
+  const good = invert ? v <= 0 : v >= 0
+  return <span className={cn('inline-flex items-center gap-0.5 text-[11.5px] font-bold px-1.5 py-0.5 rounded-full', good ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700')}>{v >= 0 ? <ArrowUpRight size={12} /> : <TrendingDown size={12} />}{Math.abs(v)}%</span>
+}
+const NoData = ({ text = 'No records in this period' }: { text?: string }) => <div className="grid place-items-center text-center py-10 text-sm text-muted"><span className="size-10 rounded-full bg-slate-100 text-slate-400 grid place-items-center mb-2"><BarChart3 size={18} /></span>{text}</div>
+const COL = { trading: ['#2850DD', '#EEF2FF'], fabrication: ['#D97706', '#FFF7E6'], projects: ['#0D9488', '#E6F7F5'] } as Record<string, string[]>
+
+/* ===================================================================== dashboard (overview) */
 export default function Home() {
-  const app = useApp(); const nav = useNavigate(); const S = useDivisionStats(); const alerts = useAlerts(); const mods = roleMods(app.role)
-  const M = useMemo(() => monthly(S.ids, 6, S.ids.length > 1).map((m) => ({ ...m, name: monthLabel(m.month) })), [app.d, app.cid])
-  const [metric, setMetric] = useState<'sales' | 'purchases' | 'expenses'>('sales')
+  const app = useApp(); const mods = roleMods(app.role); const can = (...m: string[]) => m.some((x) => mods.includes(x))
+  const ids = app.isAll ? app.allowed.map((c) => c.id) : [app.cid]; const multi = ids.length > 1; const t0 = today()
+  const fyNow = fyStartOf(t0); const [fy, setFy] = useState(fyNow); const [preset, setPreset] = useState<Preset>('fy'); const [quickOpen, setQuickOpen] = useState(false)
+  const range = useMemo(() => rangeFor(fy, preset), [fy, preset]); const prev = useMemo(() => prevOf(range), [range])
   const hour = new Date().getHours(); const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
-  const ids = S.ids
-  const kpis: any[] = [
-    { label: 'Business revenue', value: moneyShort(S.L.revenue), series: M.map((m) => m.sales), color: '#2850DD', icon: IndianRupee },
-    { label: 'Total sales', value: moneyShort(S.L.sales), series: M.map((m) => m.sales), color: '#14B8A6', icon: TrendingUp },
-    { label: 'Total purchase', value: moneyShort(S.L.purchases), series: M.map((m) => m.purchases), color: '#C9A24B', icon: ShoppingCart },
-    { label: 'Inventory value', value: moneyShort(S.trading.stock), series: M.map((m) => m.sales - m.purchases + 5e6), color: '#8B5CF6', icon: Boxes, note: `${db.all('items').length} items in catalogue` },
-    { label: 'Outstanding', value: moneyShort(S.L.receivable), series: M.map((m) => m.sales - m.receipts + 3e6), color: '#E5484D', icon: Wallet, note: `Payable ${moneyShort(S.L.payable)}` },
-  ]
-  const activity = useMemo(() => {
-    const inC = (r: any) => ids.includes(r.companyId)
-    const a: { t: string; icon: any; tone: string; title: string; sub: string; div: string; to: string }[] = []
-    db.all('invoices').filter(inC).forEach((r) => a.push({ t: r.date, icon: ReceiptIcon, tone: 'bg-blue-100 text-blue-600', title: `Invoice ${r.no} · ${money(r.amount)}`, sub: r.partyName || db.get('customers', r.customerId)?.name || '', div: 'Trading', to: '/trading/crm/invoices' }))
-    db.all('siteReports').filter(inC).forEach((r) => a.push({ t: r.date, icon: ClipboardList, tone: 'bg-teal-100 text-teal-600', title: `${num(r.metersToday)} m laid · ${db.get('projects', r.projectId)?.code}`, sub: `${db.get('employees', r.engineerId)?.name || 'Site engineer'} · ${r.status}`, div: 'Projects', to: '/projects/daily' }))
-    db.all('productionEntries').filter(inC).forEach((r) => a.push({ t: r.date, icon: Factory, tone: 'bg-amber-100 text-amber-700', title: `${r.producedQty} units produced`, sub: db.get('productionOrders', r.orderId)?.no || '', div: 'Fabrication', to: '/fabrication/entries' }))
-    db.all('payments').filter(inC).forEach((r) => a.push({ t: r.date, icon: r.type === 'Receipt' ? ArrowDownLeft2 : ArrowUpRight, tone: r.type === 'Receipt' ? 'bg-emerald-100 text-emerald-600' : 'bg-rose-100 text-rose-600', title: `${r.type === 'Receipt' ? 'Received' : 'Paid'} ${money(r.amount)}`, sub: r.partyName, div: 'Finance', to: '/common/accounts/bank' }))
-    const by: Record<string, typeof a> = {}; a.forEach((x) => (by[x.div] ||= []).push(x))
-    return Object.values(by).flatMap((xs) => xs.sort((x, y) => y.t.localeCompare(x.t)).slice(0, 2)).sort((x, y) => y.t.localeCompare(x.t) || x.div.localeCompare(y.div)).slice(0, 7)
-  }, [app.d, app.cid])
-  const activeProjects = db.all('projects').filter((p) => ids.includes(p.companyId) && p.status === 'Active').map((p) => ({ p, s: projectStats(p) })).sort((a, b) => b.s.pct - a.s.pct).slice(0, 4)
-  const trendData = M.map((m) => ({ name: m.name, v: (m as any)[metric] }))
-  const divs = [
-    { id: 'trading', to: '/trading/dashboard', icon: TrendingUp, blurb: 'Purchase, sales & stock', headline: [moneyShort(S.trading.sales), 'Sales'], spark: M.map((m) => m.sales), rows: [['Purchases', moneyShort(S.trading.purchases)], ['Customers · Suppliers', `${S.trading.customers} · ${S.trading.suppliers}`], ['Receivable', moneyShort(S.trading.receivable)]], progress: null as null | number, links: [['Invoices', '/trading/crm/invoices'], ['Stock', '/trading/inventory/overview'], ['Orders', '/trading/purchase/orders']] },
-    { id: 'fabrication', to: '/fabrication/dashboard', icon: Factory, blurb: 'Manufacturing & production', headline: [num(S.fab.produced) + ' units', 'Produced'], spark: db.all('productionEntries').filter((e) => ids.includes(e.companyId)).sort((a, b) => a.date.localeCompare(b.date)).slice(-12).map((e) => e.producedQty), rows: [['Open orders', String(S.fab.open)], ['Pipe stock', num(S.fab.pipePcs) + ' pcs'], ['Finished goods', moneyShort(S.fab.finishedVal)]], progress: S.fab.planned ? Math.round((S.fab.produced / S.fab.planned) * 100) : 0, links: [['Orders', '/fabrication/orders'], ['Pipes', '/fabrication/pipes'], ['Entries', '/fabrication/entries']] },
-    { id: 'projects', to: '/projects/dashboard', icon: HardHat, blurb: 'Pipelines, sites & daily progress', headline: [num(S.proj.done) + ' m', 'Pipeline laid'], spark: db.all('siteReports').filter((e) => ids.includes(e.companyId)).sort((a, b) => a.date.localeCompare(b.date)).slice(-14).map((e) => e.metersToday), rows: [['Active projects', String(S.proj.active)], ['Work orders', String(S.proj.wos)], ['Site expenses', moneyShort(S.proj.siteExp)]], progress: S.proj.pct, links: [['Work orders', '/projects/work-orders'], ['Daily reports', '/projects/daily'], ['Expenses', '/projects/expenses']] },
-  ]
+  const fyLabel = `FY ${fy}-${String(fy + 1).slice(2)}`
+
+  const X = useMemo(() => {
+    const sc = (col: string) => app.scoped(col)
+    const L = ledger(ids, range, multi); const P = ledger(ids, prev, multi)
+    const moves = db.all('stockMoves').filter((m) => ids.includes(m.companyId)); const sb = stockByItem(moves)
+    const items = db.all('items'); const catName = (i: any) => db.get('categories', i.categoryId)?.name
+    const invs = sc('invoices'); const tradeInvs = invs.filter((i) => !i.projectId && !i.intercompany)
+    const so = sc('salesOrders'), po = sc('purchaseOrders'), orders = sc('productionOrders'), entries = sc('productionEntries'), reports = sc('siteReports'), wos = sc('workOrders'), projects = sc('projects')
+    const finished = items.filter((i) => catName(i) === 'Fabricated Products'); void finished; void sb
+    const entR = entries.filter((e) => inR(e.date, range)); const activeProj = projects.filter((p) => p.status === 'Active')
+    const contracted = sum(wos, (w) => w.contractedQty), done = sum(wos, (w) => woStats(w, reports).done)
+    const producedBy = (id: string) => sum(entries.filter((e) => e.orderId === id), (e) => e.producedQty)
+    const trading = { sales: L.sales, purchases: L.purchases, activeSO: so.filter((s) => !ST_DONE.includes(s.status)).length, pendingPO: po.filter((p) => !ST_DONE.includes(p.status)).length, outstanding: sum(tradeInvs, (i) => payState(i).bal) }
+    const fab = { produced: sum(entR, (e) => e.producedQty), active: orders.filter((o) => o.status === 'In Progress').length, pending: sum(orders.filter((o) => o.status !== 'Completed'), (o) => Math.max(0, o.qty - producedBy(o.id))), consumed: sum(entR, (e) => e.rawConsumed) }
+    const proj = { active: activeProj.length, wos: wos.length, contracted, done }
+    const companies = app.allowed.map((c) => ({ c, l: ledger([c.id], range, false) }))
+    const series = monthsIn(range).map((m) => { const k = (d?: string) => d?.slice(0, 7) === m
+      return { name: monthLabel(m), sales: sum(invs.filter((i) => k(i.date) && (!multi || !i.intercompany)), (i) => i.subtotal), purchases: sum(sc('bills').filter((b) => k(b.date) && (!multi || !b.intercompany)), (b) => b.subtotal) } })
+    const projRows = projects.map((p) => { const w = wos.filter((x) => x.projectId === p.id); const q = sum(w, (x) => x.contractedQty); const d = sum(w, (x) => woStats(x, reports).done); return { p, pct: q ? Math.min(100, Math.round((d / q) * 1000) / 10) : 0 } })
+      .sort((a, b) => (a.p.status === 'Active' ? 0 : 1) - (b.p.status === 'Active' ? 0 : 1) || b.pct - a.pct)
+    const low = lowStock(app.isAll ? 'all' : app.cid)
+    const noReportToday = activeProj.filter((p) => !reports.some((r) => r.projectId === p.id && r.date === t0))
+    const notStarted = wos.filter((w) => w.status !== 'Completed' && !reports.some((r) => r.woId === w.id))
+    const alerts = [
+      { id: 'pr', mod: ['purchase'], n: sc('purchaseRequests').filter((r) => r.status === 'Pending').length, text: 'Purchase requests awaiting approval', to: '/trading/purchase/requests', tone: 'bg-amber-500' },
+      { id: 'qt', mod: ['crm'], n: sc('quotations').filter((q) => !ST_DONE.includes(q.status)).length, text: 'Quotations awaiting customer decision', to: '/trading/crm/quotations', tone: 'bg-amber-500' },
+      { id: 'ex', mod: ['siteexp', 'project'], n: sc('expenses').filter((e) => e.status === 'Pending').length, text: 'Site expenses awaiting approval', to: '/projects/approvals', tone: 'bg-amber-500' },
+      { id: 'sr', mod: ['project'], n: noReportToday.length, text: 'Active projects with no site report today', to: '/projects/daily', tone: 'bg-brand-500' },
+      { id: 'ls', mod: ['inventory'], n: low.length, text: 'Items at or below reorder level', to: '/trading/inventory/alerts', tone: 'bg-rose-500' },
+      { id: 'pd', mod: ['fab'], n: orders.filter((o) => o.status !== 'Completed' && o.dueDate < t0).length, text: 'Production orders past due date', to: '/fabrication/orders', tone: 'bg-rose-500' },
+      { id: 'od', mod: ['accounts'], n: invs.filter((i) => payState(i).label === 'Overdue').length, text: 'Customer invoices overdue', to: '/common/accounts/receivable', tone: 'bg-rose-500' },
+      { id: 'ob', mod: ['accounts'], n: sc('bills').filter((b) => payState(b).label === 'Overdue').length, text: 'Supplier bills overdue', to: '/common/accounts/payable', tone: 'bg-rose-500' },
+      { id: 'wo', mod: ['project'], n: notStarted.length, text: 'Work orders with no progress reported', to: '/projects/work-orders', tone: 'bg-amber-500' },
+    ].filter((a) => a.n > 0 && can(...a.mod))
+    return { L, P, trading, fab, proj, companies, series, projRows, alerts }
+  }, [app.d, app.cid, range])
+
+  const L = X.L, P = X.P
+  const kpis = [
+    { label: 'Total revenue', v: L.revenue, p: P.revenue, icon: IndianRupee, color: '#14B8A6', to: '/common/accounts/pnl', mod: ['accounts'], note: 'Sales + project billing' },
+    { label: 'Net profit', v: L.net, p: P.net, icon: Activity, color: L.net >= 0 ? '#10B981' : '#E5484D', to: '/common/accounts/pnl', mod: ['accounts'], note: L.revenue ? `${Math.round((L.net / L.revenue) * 100)}% margin` : 'After all costs' },
+    { label: 'Accounts receivable', v: L.receivable, icon: Wallet, color: '#8B5CF6', to: '/common/accounts/receivable', mod: ['accounts'], note: 'Owed by customers' },
+    { label: 'Accounts payable', v: L.payable, icon: Banknote, color: '#E5484D', to: '/common/accounts/payable', mod: ['accounts', 'purchase'], note: 'Owed to suppliers' },
+    { label: 'Total sales', v: L.sales, p: P.sales, icon: TrendingUp, color: '#2850DD', to: '/trading/crm/invoices', mod: ['crm'], note: 'Trading & fabrication invoices' },
+    { label: 'Total purchases', v: L.purchases, p: P.purchases, icon: ShoppingCart, color: '#C9A24B', to: '/trading/purchase/bills', mod: ['purchase'], note: 'Supplier bills', invert: true },
+  ].filter((k) => can(...k.mod)).slice(0, 4)
+  const divCards = [
+    { id: 'trading', show: can('crm', 'purchase', 'inventory'), to: '/trading/dashboard', icon: TrendingUp, title: 'Trading', blurb: 'Purchase, sales & stock', rows: [['Total sales', moneyShort(X.trading.sales), '/trading/crm/invoices'], ['Total purchase', moneyShort(X.trading.purchases), '/trading/purchase/bills'], ['Active sales orders', X.trading.activeSO, '/trading/crm/sales-orders'], ['Pending purchase orders', X.trading.pendingPO, '/trading/purchase/orders']] },
+    { id: 'fabrication', show: can('fab'), to: '/fabrication/dashboard', icon: Factory, title: 'Fabrication', blurb: 'Manufacturing & production', rows: [['Total production', num(X.fab.produced) + ' units', '/fabrication/entries'], ['Active production orders', X.fab.active, '/fabrication/orders'], ['Pending production', num(X.fab.pending) + ' units', '/fabrication/orders'], ['Raw material consumed', num(X.fab.consumed) + ' pcs', '/fabrication/entries']] },
+    { id: 'projects', show: can('project'), to: '/projects/dashboard', icon: HardHat, title: 'Projects', blurb: 'Pipelines, sites & daily progress', rows: [['Active projects', X.proj.active, '/projects/master'], ['Total work orders', X.proj.wos, '/projects/work-orders'], ['Contracted pipeline', num(X.proj.contracted) + ' m', '/projects/work-orders'], ['Completed', num(X.proj.done) + ' m', '/projects/daily']] },
+  ].filter((d) => d.show)
+  const quick = [
+    { label: 'New customer', to: '/trading/crm/customers?new=1', icon: UserPlus, mod: ['crm'], c: 'trading' }, { label: 'New supplier', to: '/trading/purchase/suppliers?new=1', icon: Building2, mod: ['purchase'], c: 'trading' },
+    { label: 'Create quotation', to: '/trading/crm/quotations?new=1', icon: FileText, mod: ['crm'], c: 'trading' }, { label: 'Create purchase order', to: '/trading/purchase/orders?new=1', icon: ShoppingCart, mod: ['purchase'], c: 'trading' },
+    { label: 'Create sales order', to: '/trading/crm/sales-orders?new=1', icon: ClipboardList, mod: ['crm'], c: 'trading' }, { label: 'Add production entry', to: '/fabrication/entries?new=1', icon: Factory, mod: ['fab'], c: 'fabrication' },
+    { label: 'Add project', to: '/projects/master?new=1', icon: HardHat, mod: ['project'], c: 'projects' }, { label: 'Create work order', to: '/projects/work-orders?new=1', icon: ClipboardCheck, mod: ['project'], c: 'projects' },
+    { label: 'Add daily site report', to: '/projects/daily?new=1', icon: Ruler, mod: ['project'], c: 'projects' }, { label: 'Record site expense', to: '/projects/approvals?new=1', icon: ReceiptIcon, mod: ['siteexp'], c: 'projects' },
+  ].filter((q) => can(...q.mod))
+  const sel = 'h-10 pl-3 pr-8 rounded-xl border border-line bg-white text-[13px] font-semibold text-slate-700 outline-none cursor-pointer hover:border-brand-300 appearance-none'
+  const hasSales = X.series.some((s) => s.sales > 0 || s.purchases > 0)
+
   return (
-    <div>
+    <div className="pb-6">
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-wrap items-end justify-between gap-4 mb-6">
-        <div><p className="text-sm text-muted font-medium">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p><h1 className="font-display font-extrabold text-[28px] sm:text-[32px] leading-tight mt-1">{greet}, {app.user?.name.split(' ')[0]} <span className="inline-block animate-[wave_2s_ease-in-out_1]">👋</span></h1><p className="text-muted mt-1">Here is how <b className="text-ink">{app.isAll ? 'all your companies are' : app.company?.name + ' is'}</b> performing today.</p></div>
-        <div className="flex flex-wrap gap-2.5">
-          <Link to="/trading/crm/invoices" className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-white border border-line text-sm font-semibold hover:border-brand-300 hover:text-brand-700 transition"><FilePlus2 size={16} />New invoice</Link>
-          <Link to="/projects/daily" className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-white border border-line text-sm font-semibold hover:border-teal-400 hover:text-teal-700 transition"><ClipboardList size={16} />Daily report</Link>
-          <Link to="/trading/inventory/intercompany" className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-navy-900 text-white text-sm font-semibold hover:bg-navy-800 transition"><ArrowLeftRight size={16} />Intercompany transfer</Link>
+        <div className="min-w-0">
+          <p className="text-[13px] text-muted font-medium">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · {fyLabel}</p>
+          <h1 className="font-display font-extrabold text-[26px] sm:text-[30px] leading-tight mt-0.5">{greet}, {app.user?.name.split(' ')[0]}</h1>
+          <p className="text-sm text-muted mt-1">Overview of <b className="text-ink font-semibold">{app.isAll ? `all companies (${app.allowed.length})` : app.company?.name}</b></p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative"><CalendarDays size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" /><select value={fy} onChange={(e) => setFy(+e.target.value)} className={cn(sel, '!pl-9')}>{[fyNow, fyNow - 1].map((y) => <option key={y} value={y}>FY {y}-{String(y + 1).slice(2)}</option>)}</select><ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" /></div>
+          <Tabs value={preset} onChange={setPreset} tabs={[{ id: 'month', label: 'Month' }, { id: 'quarter', label: 'Quarter' }, { id: 'fy', label: 'Year' }]} />
+          {quick.length > 0 && <div className="relative">
+            <button onClick={() => setQuickOpen(!quickOpen)} onBlur={() => setTimeout(() => setQuickOpen(false), 180)} className="h-10 px-4 rounded-xl bg-navy-900 text-white text-sm font-semibold inline-flex items-center gap-2 hover:bg-navy-800 transition"><Plus size={16} />Quick add</button>
+            <AnimatePresence>{quickOpen && <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="absolute right-0 top-full mt-2 w-60 bg-white border border-line rounded-2xl shadow-lift p-1.5 z-30">{quick.map((q) => { const [c1, bg] = COL[q.c]; return <Link key={q.label} to={q.to} className="flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-slate-50 text-sm font-medium"><span className="size-8 rounded-lg grid place-items-center" style={{ background: bg, color: c1 }}><q.icon size={15} /></span>{q.label}</Link> })}</motion.div>}</AnimatePresence>
+          </div>}
         </div>
       </motion.div>
 
-      <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="card grid grid-cols-2 lg:grid-cols-5 divide-y lg:divide-y-0 lg:divide-x divide-line mb-6 overflow-hidden">
-        {kpis.map((k) => { const d = delta(k.series); const up = d >= 0; const good = k.label === 'Total purchase' ? !up : up; return (
-          <div key={k.label} className="p-5 relative group hover:bg-slate-50/60 transition">
-            <div className="flex items-center justify-between"><p className="text-[12px] font-semibold text-muted">{k.label}</p><span className="size-7 rounded-lg grid place-items-center" style={{ background: k.color + '1a', color: k.color }}><k.icon size={14} /></span></div>
-            <p className="font-display font-extrabold text-[26px] mt-1.5 tracking-tight"><CountUp value={parseFloat(k.value.replace(/[^\d.]/g, ''))} format={(n) => k.value.replace(/[\d.]+/, n.toFixed(k.value.includes('Cr') || k.value.includes(' L') ? 2 : k.value.includes('K') ? 1 : 0))} /></p>
-            {k.note ? <p className="text-[11.5px] text-muted mt-1 font-medium">{k.note}</p> : <div className="flex items-center gap-1.5 mt-1"><span className={`inline-flex items-center gap-0.5 text-[11.5px] font-bold ${good ? 'text-emerald-600' : 'text-rose-600'}`}>{up ? <ArrowUpRight size={13} /> : <TrendingDown size={13} />}{Math.abs(d)}%</span><span className="text-[11px] text-muted">vs last month</span></div>}
-            <div className="mt-2 -mx-1"><Spark data={k.series} color={k.color} /></div>
-          </div>) })}
-      </motion.div>
+      {kpis.length > 0 && <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+        {kpis.map((k, i) => { const d = k.p !== undefined ? pctChange(k.v, k.p) : null; return (
+          <motion.div key={k.label} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i }}>
+            <Link to={k.to} className="card p-4 sm:p-5 block h-full hover:-translate-y-0.5 hover:shadow-lift transition-all duration-200">
+              <div className="flex items-center justify-between"><span className="size-10 rounded-xl grid place-items-center" style={{ background: k.color + '18', color: k.color }}><k.icon size={19} /></span><Delta v={d} invert={k.invert} /></div>
+              <p className="text-[12.5px] font-semibold text-muted mt-3.5">{k.label}</p>
+              <p className="font-display font-extrabold text-[24px] sm:text-[28px] leading-tight tracking-tight mt-0.5">{moneyShort(k.v)}</p>
+              <p className="text-[11.5px] text-slate-400 mt-1">{k.note}</p>
+            </Link>
+          </motion.div>) })}
+      </div>}
 
-      <div className="grid xl:grid-cols-3 gap-5 mb-6">
-        <Reveal className="xl:col-span-2"><Card className="h-full"><CardHeader title="Business performance" subtitle="Last 6 months" icon={<Activity size={18} />} action={<Tabs value={metric} onChange={setMetric} tabs={[{ id: 'sales', label: 'Sales' }, { id: 'purchases', label: 'Purchases' }, { id: 'expenses', label: 'Expenses' }]} />} />
-          <div className="px-3 pb-4"><AreaTrend data={trendData} series={[{ key: 'v', label: metric[0].toUpperCase() + metric.slice(1), color: metric === 'sales' ? PALETTE[0] : metric === 'purchases' ? PALETTE[1] : PALETTE[2] }]} height={265} /></div></Card></Reveal>
-        <Reveal delay={0.08}><Card className="h-full"><CardHeader title="Revenue mix" subtitle="By source" icon={<Layers size={18} />} />
-          <Donut height={190} data={[{ name: 'Trading & fabrication sales', value: Math.max(1, S.L.sales), color: PALETTE[0] }, { name: 'Project billing', value: Math.max(1, S.L.contract), color: PALETTE[2] }]} center={{ label: 'Total revenue', value: moneyShort(S.L.revenue) }} />
-          <div className="px-5 pb-5 space-y-2.5">{[['Trading & fabrication sales', S.L.sales, PALETTE[0]], ['Project billing', S.L.contract, PALETTE[2]]].map(([l, v, c]: any) => <div key={l} className="flex items-center justify-between text-sm"><span className="flex items-center gap-2 text-slate-600"><i className="size-2.5 rounded-full" style={{ background: c }} />{l}</span><b>{moneyShort(v)}</b></div>)}<div className="flex items-center justify-between text-sm pt-2.5 border-t border-dashed border-line"><span className="text-slate-600">Net profit</span><b className={S.L.net >= 0 ? 'text-emerald-600' : 'text-rose-600'}>{moneyShort(S.L.net)}</b></div></div></Card></Reveal>
+      {divCards.length > 0 && <div className="grid lg:grid-cols-3 gap-4 sm:gap-5 mb-6">
+        {divCards.map((d, i) => { const [c1, bg] = COL[d.id]; const sec = NAV.find((n) => n.id === d.id)!; return (
+          <motion.div key={d.id} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 * i }} className="card overflow-hidden flex flex-col">
+            <div className="h-1.5" style={{ background: `linear-gradient(90deg, ${sec.c1}, ${sec.c2})` }} />
+            <div className="p-5 flex flex-col flex-1">
+              <div className="flex items-center gap-3"><span className="size-11 rounded-2xl grid place-items-center text-white shadow-lg shrink-0" style={{ background: `linear-gradient(135deg, ${sec.c1}, ${sec.c2})` }}><d.icon size={22} /></span><div className="min-w-0"><h3 className="font-display font-bold text-[17px] leading-tight">{d.title}</h3><p className="text-xs text-muted">{d.blurb}</p></div></div>
+              <div className="mt-3 flex-1 divide-y divide-line/70">{d.rows.map(([l, v, to]: any) => <Link key={l} to={to} className="flex items-center justify-between gap-3 py-2.5 text-sm group"><span className="text-slate-500 group-hover:text-ink truncate">{l}</span><b className="shrink-0 tabular-nums">{v}</b></Link>)}</div>
+              <Link to={d.to} className="mt-4 h-10 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition hover:opacity-90" style={{ background: bg, color: c1 }}>Open dashboard <ArrowRight size={15} /></Link>
+            </div>
+          </motion.div>) })}
+      </div>}
+
+      <div className="grid xl:grid-cols-3 gap-4 sm:gap-5 mb-6">
+        {can('accounts', 'crm', 'purchase') && <Card className="xl:col-span-2"><CardHeader title="Sales vs purchases" subtitle={`${fyLabel} · by month`} icon={<Activity size={18} />} />
+          <div className="px-3 sm:px-4 pb-4">{hasSales ? <Bars data={X.series} height={250} series={[{ key: 'sales', label: 'Sales', color: PALETTE[0] }, { key: 'purchases', label: 'Purchases', color: PALETTE[1] }]} /> : <NoData />}</div></Card>}
+        <Card><CardHeader title="Needs attention" subtitle={X.alerts.length ? `${X.alerts.length} open` : 'Nothing pending'} icon={<AlertTriangle size={18} />} />
+          <div className="px-3 pb-3">{X.alerts.length ? X.alerts.slice(0, 5).map((a: any) => <Link key={a.id} to={a.to} className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition"><span className={cn('size-2.5 rounded-full shrink-0', a.tone)} /><span className="flex-1 text-sm leading-snug">{a.text}</span><span className="min-w-7 h-7 px-2 rounded-full bg-slate-100 text-slate-700 text-xs font-bold grid place-items-center">{a.n}</span></Link>) : <div className="text-center py-8"><span className="mx-auto size-12 rounded-full bg-emerald-50 text-emerald-600 grid place-items-center"><CheckCircle2 size={24} /></span><p className="text-sm font-semibold mt-3">All clear</p></div>}</div></Card>
       </div>
 
-      <div className="flex items-end justify-between mb-3"><h2 className="font-display font-bold text-lg">Business divisions</h2><span className="text-xs text-muted">Select a division to open its workspace</span></div>
-      <div className="grid lg:grid-cols-3 gap-5 mb-6">
-        {divs.map((d, i) => {
-          const sec = NAV.find((n) => n.id === d.id)!; const allowed = sec.groups.some((g) => (g.path ? canSee({ modules: g.modules, roles: g.roles }, app.role, mods) : g.modules.some((m) => mods.includes(m)))); const Icon = d.icon
-          return (
-            <motion.div className="h-full" key={d.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.08, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}>
-              <div onClick={() => allowed && nav(d.to)} className={`group card h-full relative overflow-hidden transition-all duration-300 ${allowed ? 'hover:-translate-y-1 hover:shadow-lift cursor-pointer' : 'opacity-60'}`}>
-                <div className="h-1.5" style={{ background: `linear-gradient(90deg, ${sec.c1}, ${sec.c2})` }} />
-                <div className="p-5">
-                  <div className="flex items-center gap-3"><span className="size-11 rounded-2xl grid place-items-center text-white shadow-lg" style={{ background: `linear-gradient(135deg, ${sec.c1}, ${sec.c2})` }}><Icon size={22} /></span><div className="flex-1 min-w-0"><h3 className="font-display font-bold text-[16px] leading-tight">{sec.label}</h3><p className="text-xs text-muted">{d.blurb}</p></div><span className="size-8 rounded-full grid place-items-center bg-slate-100 text-slate-400 group-hover:text-white transition" onMouseEnter={(e) => (e.currentTarget.style.background = sec.c1)} onMouseLeave={(e) => (e.currentTarget.style.background = '')}>{allowed ? <ArrowRight size={15} /> : <Lock size={14} />}</span></div>
-                  <div className="flex items-end justify-between mt-5"><div><p className="text-[11px] font-semibold text-muted uppercase tracking-wide">{d.headline[1]}</p><p className="font-display font-extrabold text-[28px] leading-none mt-1">{d.headline[0]}</p></div><div className="w-28"><Spark data={d.spark.length > 1 ? d.spark : [1, 1]} color={sec.c1} /></div></div>
-                  {d.progress !== null && <div className="mt-3 flex items-center gap-2.5"><Progress value={d.progress} tone={d.id === 'projects' ? 'green' : 'gold'} height={6} /><span className="text-xs font-bold w-9 text-right">{d.progress}%</span></div>}
-                  <div className="mt-4 divide-y divide-line/70 text-sm">{d.rows.map(([l, v]) => <div key={l} className="flex justify-between py-2"><span className="text-slate-500">{l}</span><b>{v}</b></div>)}</div>
-                  <div className="flex flex-wrap gap-1.5 mt-3">{d.links.map(([l, to]) => <Link key={l} to={to} onClick={(e) => e.stopPropagation()} className="text-[11.5px] font-semibold px-2.5 py-1 rounded-lg border border-line text-slate-600 hover:text-white transition" onMouseEnter={(e) => { e.currentTarget.style.background = sec.c1; e.currentTarget.style.borderColor = sec.c1 }} onMouseLeave={(e) => { e.currentTarget.style.background = ''; e.currentTarget.style.borderColor = '' }}>{l}</Link>)}</div>
-                </div>
-              </div>
-            </motion.div>
-          )
-        })}
-      </div>
-
-      <div className="grid xl:grid-cols-3 gap-5">
-        <Reveal><Card className="h-full"><CardHeader title="Active projects" subtitle="Pipeline progress" icon={<HardHat size={18} />} action={<Link to="/projects/master" className="text-sm font-semibold text-teal-700">All</Link>} />
-          <div className="px-5 pb-5 space-y-4">{activeProjects.map(({ p, s }) => <Link key={p.id} to={`/projects/master/${p.id}`} className="block group"><div className="flex justify-between text-sm mb-1.5"><span className="font-semibold truncate pr-3 group-hover:text-teal-700">{p.name}</span><b>{s.pct}%</b></div><Progress value={s.pct} tone="green" height={7} /><p className="text-[11px] text-muted mt-1">{num(s.done)} of {num(s.qty)} m · {p.location}</p></Link>)}{!activeProjects.length && <p className="text-sm text-muted text-center py-8">No active projects</p>}</div></Card></Reveal>
-        <Reveal delay={0.06}><Card className="h-full"><CardHeader title="Needs attention" subtitle={`${alerts.length} item(s)`} icon={<AlertTriangle size={18} />} action={<Link to="/common/notifications" className="text-sm font-semibold text-brand-600">All</Link>} />
-          <div className="px-5 pb-5 space-y-2">{alerts.slice(0, 5).map((a) => <Link key={a.id} to={a.to} className="flex items-center gap-3 p-3 rounded-2xl border border-line hover:border-brand-300 hover:bg-brand-50/40 transition"><span className={`size-2.5 rounded-full ${a.tone}`} /><span className="text-sm flex-1 leading-snug">{a.text}<span className="block text-[11px] text-muted">{a.division}</span></span><ArrowRight size={14} className="text-slate-300" /></Link>)}{!alerts.length && <p className="text-sm text-muted text-center py-8">Everything is on track 🎉</p>}</div></Card></Reveal>
-        <Reveal delay={0.12}><Card className="h-full"><CardHeader title="Recent activity" subtitle="Across all divisions" icon={<Activity size={18} />} />
-          <div className="px-5 pb-5 relative"><div className="absolute left-[38px] top-2 bottom-8 w-px bg-line" /><div className="space-y-3.5">{activity.map((a, i) => <Link key={i} to={a.to} className="flex items-start gap-3 relative group"><span className={`size-9 rounded-xl grid place-items-center shrink-0 z-10 ring-4 ring-white ${a.tone}`}><a.icon size={15} /></span><span className="flex-1 min-w-0 pt-0.5"><span className="block text-[13px] font-semibold truncate group-hover:text-brand-700">{a.title}</span><span className="block text-[11px] text-muted truncate">{a.sub} · {a.div}</span></span><span className="text-[11px] text-muted pt-1 shrink-0">{a.t === today() ? 'Today' : fmtDate(a.t).slice(0, 6)}</span></Link>)}</div></div></Card></Reveal>
+      <div className="grid xl:grid-cols-2 gap-4 sm:gap-5">
+        {can('accounts') && app.allowed.length > 1 && <Card><CardHeader title="Companies" subtitle="Tap a company to focus the dashboard" icon={<Building2 size={18} />} />
+          <div className="px-3 pb-3">{X.companies.map(({ c, l }) => <button key={c.id} onClick={() => { setSession({ companyId: c.id }); toast.success(`Showing ${c.name}`) }} className={cn('w-full flex items-center gap-3 p-2.5 rounded-xl text-left hover:bg-slate-50 transition', app.cid === c.id && 'bg-brand-50/60')}>
+            <span className="size-9 rounded-lg grid place-items-center text-[11px] font-bold text-white shrink-0" style={{ background: c.color || '#2850DD' }}>{c.short}</span>
+            <span className="flex-1 min-w-0"><span className="block text-sm font-semibold truncate">{c.name}</span><span className="block text-xs text-muted">Revenue {moneyShort(l.revenue)}</span></span>
+            <span className={cn('text-xs font-bold px-2 py-1 rounded-full', l.net >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700')}>{moneyShort(l.net)}</span></button>)}</div></Card>}
+        {can('project') && <Card><CardHeader title="Pipeline projects" subtitle={`${X.proj.active} active · ${num(X.proj.done)} of ${num(X.proj.contracted)} m laid`} icon={<HardHat size={18} />} action={<Link to="/projects/master" className="text-sm font-semibold text-teal-700">All</Link>} />
+          <div className="px-5 pb-5 space-y-4">{X.projRows.length ? X.projRows.slice(0, 4).map(({ p, pct }: any) => <Link key={p.id} to={`/projects/master/${p.id}`} className="block group"><div className="flex justify-between text-sm mb-1.5"><span className="font-semibold truncate pr-3 group-hover:text-teal-700">{p.name}</span><b>{pct}%</b></div><Progress value={pct} tone={pct >= 100 ? 'green' : 'brand'} height={7} /></Link>) : <NoData text="No projects yet" />}</div></Card>}
       </div>
     </div>
   )
 }
+
 export { Package, Truck, Users, Layers, groupBy, money, ShoppingCart, Banknote }

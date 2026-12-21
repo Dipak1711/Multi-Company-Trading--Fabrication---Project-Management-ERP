@@ -16,10 +16,10 @@ export type Series = { key: string; label: string; color?: string }
 export function AreaTrend({ data, series, height = 260, money = true, xKey = 'name' }: { data: any[]; series: Series[]; height?: number; money?: boolean; xKey?: string }) {
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <AreaChart data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+      <AreaChart data={data} margin={{ top: 14, right: 12, left: -2, bottom: 0 }}>
         <defs>{series.map((s, i) => <linearGradient key={s.key} id={`g-${s.key}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={s.color || PALETTE[i]} stopOpacity={0.28} /><stop offset="100%" stopColor={s.color || PALETTE[i]} stopOpacity={0} /></linearGradient>)}</defs>
         <CartesianGrid strokeDasharray="3 6" stroke="#e8ecf4" vertical={false} />
-        <XAxis dataKey={xKey} tick={axis} axisLine={false} tickLine={false} /><YAxis tick={axis} axisLine={false} tickLine={false} tickFormatter={(v) => (money ? moneyShort(v).replace('₹', '') : num(v))} width={52} />
+        <XAxis dataKey={xKey} tick={axis} axisLine={false} tickLine={false} /><YAxis tick={axis} axisLine={false} tickLine={false} tickFormatter={(v) => (money ? moneyShort(v).replace('₹', '').replace(' ', '') : num(v))} width={58} />
         <Tooltip content={<ChartTip money={money} />} cursor={{ stroke: '#c5cde0', strokeDasharray: 4 }} />
         {series.map((s, i) => <Area key={s.key} type="monotone" dataKey={s.key} name={s.label} stroke={s.color || PALETTE[i]} strokeWidth={2.5} fill={`url(#g-${s.key})`} animationDuration={1200} dot={false} activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff' }} />)}
         {series.length > 1 && <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />}
@@ -30,9 +30,9 @@ export function AreaTrend({ data, series, height = 260, money = true, xKey = 'na
 export function Bars({ data, series, height = 260, money = true, stacked, horizontal, xKey = 'name', colors, unit = '' }: { data: any[]; series: Series[]; height?: number; money?: boolean; stacked?: boolean; horizontal?: boolean; xKey?: string; colors?: string[]; unit?: string }) {
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <BarChart data={data} layout={horizontal ? 'vertical' : 'horizontal'} margin={{ top: 8, right: 12, left: horizontal ? 8 : -12, bottom: 0 }} barCategoryGap={horizontal ? '28%' : '24%'}>
+      <BarChart data={data} layout={horizontal ? 'vertical' : 'horizontal'} margin={{ top: 14, right: 12, left: horizontal ? 8 : 4, bottom: 0 }} barCategoryGap={horizontal ? '28%' : '24%'}>
         <CartesianGrid strokeDasharray="3 6" stroke="#e8ecf4" vertical={horizontal} horizontal={!horizontal} />
-        {horizontal ? <><XAxis type="number" tick={axis} axisLine={false} tickLine={false} tickFormatter={(v) => (money ? moneyShort(v).replace('₹', '') : num(v))} /><YAxis type="category" dataKey={xKey} tick={axis} axisLine={false} tickLine={false} width={88} /></> : <><XAxis dataKey={xKey} tick={axis} axisLine={false} tickLine={false} /><YAxis tick={axis} axisLine={false} tickLine={false} tickFormatter={(v) => (money ? moneyShort(v).replace('₹', '') : num(v))} width={52} /></>}
+        {horizontal ? <><XAxis type="number" tick={axis} axisLine={false} tickLine={false} tickFormatter={(v) => (money ? moneyShort(v).replace('₹', '').replace(' ', '') : num(v))} /><YAxis type="category" dataKey={xKey} tick={axis} axisLine={false} tickLine={false} width={88} /></> : <><XAxis dataKey={xKey} tick={axis} axisLine={false} tickLine={false} /><YAxis tick={axis} axisLine={false} tickLine={false} tickFormatter={(v) => (money ? moneyShort(v).replace('₹', '').replace(' ', '') : num(v))} width={58} /></>}
         <Tooltip content={<ChartTip money={money} unit={unit} />} cursor={{ fill: 'rgba(40,80,221,.05)' }} />
         {series.map((s, i) => <Bar key={s.key} dataKey={s.key} name={s.label} stackId={stacked ? 'a' : undefined} fill={s.color || PALETTE[i]} radius={stacked ? 0 : horizontal ? [0, 8, 8, 0] : [8, 8, 0, 0]} animationDuration={1000}>{colors && series.length === 1 && data.map((_, j) => <Cell key={j} fill={colors[j % colors.length]} />)}</Bar>)}
         {series.length > 1 && <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />}
