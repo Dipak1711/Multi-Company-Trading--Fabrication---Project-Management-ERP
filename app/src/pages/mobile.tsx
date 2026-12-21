@@ -326,7 +326,7 @@ function EntryPage({ kind }: { kind: 'report' | 'expense' | 'bill' }) {
   return (
     <div className="pb-6 animate-[pagein_.3s_ease-out]">
       <PageHeader icon={<Icon size={24} />} title={title} subtitle={isRep ? 'Your daily site progress reports' : kind === 'expense' ? 'Your site expenses and their approval status' : 'Expenses with a bill or receipt attached'} actions={<Button size="lg" icon={<Plus size={18} />} onClick={() => nav(`${base}?new=1`)}>{btn}</Button>} />
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 mb-5">{stats.map((s, i) => <StatCard key={s.label} {...s} delay={i * 0.05} />)}</div>
+      <div className="hidden sm:grid sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-5">{stats.map((s, i) => <StatCard key={s.label} {...s} delay={i * 0.05} />)}</div>
       <Card className="overflow-hidden">
         <div className="p-4 border-b border-line flex flex-wrap items-center gap-2.5">
           <div className="relative flex-1 min-w-[200px] max-w-sm"><Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" className="input !pl-10 !py-2.5 bg-slate-50 border-transparent focus:bg-white" /></div>
@@ -343,15 +343,32 @@ function EntryPage({ kind }: { kind: 'report' | 'expense' | 'bill' }) {
 function desktop_(rows: Rec[], isRep: boolean, actions: (r: Rec) => ReactNode, setView: (r: Rec) => void) {
   if (!rows.length) return null
   return (
-    <div className="table-wrap">
-      {isRep ? (
-        <table className="tbl"><thead><tr><th>Date</th><th>Project</th><th>Work order</th><th className="text-right">Meters</th><th className="text-right">Workers</th><th>Status</th><th>Photos</th><th /></tr></thead>
-          <tbody>{rows.map((r) => <tr key={r.id} className="cursor-pointer" onClick={() => setView(r)}><td className="font-semibold whitespace-nowrap">{fmtDate(r.date)}</td><td>{db.get('projects', r.projectId)?.code}</td><td className="text-slate-600">{db.get('workOrders', r.woId)?.woNumber}</td><td className="text-right font-bold tabular-nums">{num(r.metersToday)} m</td><td className="text-right tabular-nums">{r.manpower}</td><td><Badge>{r.status}</Badge></td><td><Thumbs files={r.photos} /></td><td onClick={(e) => e.stopPropagation()}>{actions(r)}</td></tr>)}</tbody></table>
-      ) : (
-        <table className="tbl"><thead><tr><th>Date</th><th>Category</th><th>Note</th><th>Paid by</th><th className="text-right">Amount</th><th>Bill</th><th>Status</th><th /></tr></thead>
-          <tbody>{rows.map((e) => { const I = CAT_ICONS[e.category] || FileText; return <tr key={e.id}><td className="font-semibold whitespace-nowrap">{fmtDate(e.date)}</td><td><span className="inline-flex items-center gap-2 whitespace-nowrap"><span className="size-7 rounded-lg bg-amber-50 text-amber-600 grid place-items-center"><I size={15} /></span>{e.category}</span></td><td className="text-slate-600">{e.description}</td><td>{e.payMode}</td><td className="text-right font-semibold tabular-nums">{money(e.amount)}</td><td><Thumbs files={e.receipts} /></td><td><Badge>{e.status}</Badge></td><td>{actions(e)}</td></tr> })}</tbody></table>
-      )}
-    </div>
+    <>
+      {/* phones: one compact card per entry */}
+      <div className="md:hidden divide-y divide-line">
+        {rows.map((r) => isRep ? (
+          <div key={r.id} onClick={() => setView(r)} className="p-4 flex items-center gap-3 active:bg-slate-50">
+            <div className="flex-1 min-w-0"><p className="font-semibold">{fmtDate(r.date)}</p><p className="text-xs text-muted truncate">{db.get('projects', r.projectId)?.code} · {db.get('workOrders', r.woId)?.woNumber}</p><div className="flex items-center gap-3 mt-2"><b className="font-display">{num(r.metersToday)} m</b><span className="text-xs text-muted">{r.manpower} workers</span><Badge>{r.status}</Badge></div></div>
+            <div onClick={(e) => e.stopPropagation()}>{actions(r)}</div>
+          </div>
+        ) : (() => { const I = CAT_ICONS[r.category] || FileText; return (
+          <div key={r.id} className="p-4 flex items-center gap-3">
+            <span className="size-10 rounded-xl bg-amber-50 text-amber-600 grid place-items-center shrink-0"><I size={18} /></span>
+            <div className="flex-1 min-w-0"><p className="font-semibold truncate">{r.category}</p><p className="text-xs text-muted truncate">{fmtDate(r.date)} · {r.payMode}</p><div className="mt-1.5"><Badge>{r.status}</Badge></div></div>
+            <div className="text-right"><p className="font-bold">{money(r.amount)}</p><div className="mt-1.5">{actions(r)}</div></div>
+          </div>) })())}
+      </div>
+      {/* tablets & desktop: table */}
+      <div className="table-wrap hidden md:block">
+        {isRep ? (
+          <table className="tbl"><thead><tr><th>Date</th><th>Project</th><th>Work order</th><th className="text-right">Meters</th><th className="text-right">Workers</th><th>Status</th><th>Photos</th><th /></tr></thead>
+            <tbody>{rows.map((r) => <tr key={r.id} className="cursor-pointer" onClick={() => setView(r)}><td className="font-semibold whitespace-nowrap">{fmtDate(r.date)}</td><td>{db.get('projects', r.projectId)?.code}</td><td className="text-slate-600">{db.get('workOrders', r.woId)?.woNumber}</td><td className="text-right font-bold tabular-nums">{num(r.metersToday)} m</td><td className="text-right tabular-nums">{r.manpower}</td><td><Badge>{r.status}</Badge></td><td><Thumbs files={r.photos} /></td><td onClick={(e) => e.stopPropagation()}>{actions(r)}</td></tr>)}</tbody></table>
+        ) : (
+          <table className="tbl"><thead><tr><th>Date</th><th>Category</th><th>Note</th><th>Paid by</th><th className="text-right">Amount</th><th>Bill</th><th>Status</th><th /></tr></thead>
+            <tbody>{rows.map((e) => { const I = CAT_ICONS[e.category] || FileText; return <tr key={e.id}><td className="font-semibold whitespace-nowrap">{fmtDate(e.date)}</td><td><span className="inline-flex items-center gap-2 whitespace-nowrap"><span className="size-7 rounded-lg bg-amber-50 text-amber-600 grid place-items-center"><I size={15} /></span>{e.category}</span></td><td className="text-slate-600">{e.description}</td><td>{e.payMode}</td><td className="text-right font-semibold tabular-nums">{money(e.amount)}</td><td><Thumbs files={e.receipts} /></td><td><Badge>{e.status}</Badge></td><td>{actions(e)}</td></tr> })}</tbody></table>
+        )}
+      </div>
+    </>
   )
 }
 export const MobileReportPage = () => <EntryPage kind="report" />

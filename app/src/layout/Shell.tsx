@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Bell, Check, ChevronDown, ChevronRight, ChevronsUpDown, Command, LogOut, Menu, Search, X } from 'lucide-react'
+import { ClipboardList, Clock, HardHat, LayoutDashboard, Receipt, Bell, Check, ChevronDown, ChevronRight, ChevronsUpDown, Command, LogOut, Menu, Search, X } from 'lucide-react'
 import { useApp, lowStock, homeFor } from '../lib/domain'
 import { roleMods } from '../lib/perms'
 import { setSession, toast } from '../lib/store'
@@ -80,7 +80,7 @@ export default function Shell() {
   useEffect(() => { const h = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setCmd((c) => !c) } }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h) }, [])
   useEffect(() => { document.getElementById('main-scroll')?.scrollTo({ top: 0 }) }, [loc.pathname])
   const [qs] = useSearchParams(); const cur = matchNav(loc.pathname); const sec = cur?.section
-  const crumbs: { label: string; to?: string }[] = loc.pathname.startsWith('/home') ? [{ label: 'Dashboard' }] : cur ? [{ label: 'Dashboard', to: homeFor(app.role) }, { label: sec!.label }, ...(cur.group.path ? [] : [{ label: cur.group.label }]), { label: cur.label, to: qs.has('new') || qs.has('edit') ? loc.pathname : undefined }, ...(qs.has('new') ? [{ label: 'New' }] : qs.has('edit') ? [{ label: 'Edit' }] : [])] : []
+  const crumbs: { label: string; to?: string }[] = loc.pathname.startsWith('/home') ? [{ label: 'Dashboard' }] : cur ? [{ label: 'Dashboard', to: homeFor(app.role) }, ...(sec!.id === 'mywork' ? [] : [{ label: sec!.label }]), ...(cur.group.path ? [] : [{ label: cur.group.label }]), { label: cur.label, to: qs.has('new') || qs.has('edit') ? loc.pathname : undefined }, ...(qs.has('new') ? [{ label: 'New' }] : qs.has('edit') ? [{ label: 'Edit' }] : [])] : []
   return (
     <div className="h-dvh flex bg-surface print-root">
       <aside className="hidden lg:block w-[304px] shrink-0 h-full"><Sidebar /></aside>
@@ -102,7 +102,7 @@ export default function Shell() {
             </div>
           </div>
         </header>
-        <main id="main-scroll" className="flex-1 overflow-y-auto scroll-smooth-y px-4 sm:px-7 py-6">
+        <main id="main-scroll" className={cn('flex-1 overflow-y-auto scroll-smooth-y px-4 sm:px-7 py-6', app.role === 'Site Engineer' && 'pb-28 lg:pb-6')}>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={loc.pathname + app.cid} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }} className="max-w-[1500px] mx-auto pb-10" style={{ ['--d1' as any]: sec?.c1 || '#2850DD', ['--d2' as any]: sec?.c2 || '#0B1B3A' }}>
               {crumbs.length > 1 && <div className="flex items-center gap-2 text-[12.5px] mb-4 no-print flex-wrap">{sec && <span className="size-2.5 rounded-full" style={{ background: sec.c1 }} />}{crumbs.map((c, i) => <span key={i} className="flex items-center gap-2">{i > 0 && <ChevronRight size={12} className="text-slate-300" />}{c.to ? <Link to={c.to} className="text-muted hover:text-brand-700 font-medium">{c.label}</Link> : <span className={i === crumbs.length - 1 ? 'font-bold text-ink' : 'text-muted font-medium'}>{c.label}</span>}</span>)}</div>}
@@ -111,8 +111,25 @@ export default function Shell() {
           </AnimatePresence>
         </main>
       </div>
+      {app.role === 'Site Engineer' && <BottomBar />}
       <CommandPalette open={cmd} onClose={() => setCmd(false)} />
     </div>
   )
 }
 export { Link, Logo }
+
+/** Bottom navigation for phones (Site Engineer): five big icons. */
+function BottomBar() {
+  const loc = useLocation()
+  const tabs = [{ to: '/m', label: 'Home', icon: LayoutDashboard, end: true }, { to: '/m/report', label: 'Work', icon: ClipboardList }, { to: '/m/expense', label: 'Expense', icon: Receipt }, { to: '/m/attendance', label: 'Attendance', icon: Clock }, { to: '/m/projects', label: 'Projects', icon: HardHat }]
+  return (
+    <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-line grid grid-cols-5 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-12px_rgba(15,27,58,.18)]">
+      {tabs.map((t) => { const on = t.end ? loc.pathname === t.to : loc.pathname.startsWith(t.to); return (
+        <NavLink key={t.to} to={t.to} className="flex flex-col items-center gap-0.5 py-1 relative">
+          {on && <motion.span layoutId="tab-dot" className="absolute -top-1.5 h-1 w-8 rounded-full bg-brand-600" />}
+          <span className={cn('size-9 rounded-2xl grid place-items-center transition', on ? 'bg-brand-50 text-brand-700' : 'text-slate-400')}><t.icon size={21} strokeWidth={on ? 2.4 : 2} /></span>
+          <span className={cn('text-[10.5px]', on ? 'font-bold text-brand-700' : 'font-medium text-slate-500')}>{t.label}</span>
+        </NavLink>) })}
+    </nav>
+  )
+}

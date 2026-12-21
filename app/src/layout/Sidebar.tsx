@@ -128,6 +128,7 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           {({ isActive }) => <div className={cn('flex items-center gap-3 rounded-2xl px-2 py-2 transition-all', isActive ? 'bg-white shadow-soft border border-gold-400/50' : 'hover:bg-white/70 border border-transparent')}><span className="size-10 rounded-2xl grid place-items-center text-gold-400 bg-gradient-to-br from-navy-800 to-navy-950 ring-1 ring-gold-500/40 shadow-[0_8px_18px_-8px_rgba(11,27,58,.9)]" style={isActive ? { boxShadow: '0 8px 18px -6px rgba(201,162,75,.65)' } : undefined}>{HOME_ICON}</span><span className="font-bold text-[14.5px] text-ink">Dashboard</span></div>}
         </NavLink>
         {sections.map((s) => {
+          if (s.id === 'mywork') return <div key={s.id} className="space-y-1 pt-1">{s.groups.map((g) => <Leaf key={g.id} to={g.path!} label={g.label} color={s.c1} onNavigate={onNavigate} tone={GS[g.id]?.[1]} icon={GS[g.id]?.[0]} />)}</div>
           const isOpen = openSec === s.id; const isActive = activeSection === s.id
           return (
             <div key={s.id} className={s.id === 'settings' ? 'pt-2' : ''}>
