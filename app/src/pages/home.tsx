@@ -39,7 +39,7 @@ import { Donut } from '../components/charts'
 import { fmtDate, today } from '../lib/utils'
 import { FilePlus2, ArrowLeftRight, ClipboardList, Receipt as ReceiptIcon, TrendingDown, ArrowUpRight, Activity } from 'lucide-react'
 
-const Spark = ({ data, color }: { data: number[]; color: string }) => (
+export const Spark = ({ data, color }: { data: number[]; color: string }) => (
   <div className="h-9 w-full"><ResponsiveContainer><AreaChart data={data.map((v, i) => ({ v, i }))} margin={{ top: 2, bottom: 0, left: 0, right: 0 }}><defs><linearGradient id={'sp' + color.slice(1)} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity={0.35} /><stop offset="100%" stopColor={color} stopOpacity={0} /></linearGradient></defs><Area type="monotone" dataKey="v" stroke={color} strokeWidth={2} fill={`url(#sp${color.slice(1)})`} dot={false} isAnimationActive /></AreaChart></ResponsiveContainer></div>
 )
 const delta = (arr: number[]) => { const a = arr[arr.length - 1] || 0, b = arr[arr.length - 2] || 0; return b ? Math.round(((a - b) / b) * 100) : 0 }

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Pencil, Search, Trash2, Bed, Camera, CheckCircle2, ChevronRight, ClipboardList, Clock, Coffee, FileText, Fuel, HardHat, Home, LogIn, LogOut, MapPin, Plus, Receipt, Ruler, Truck, User, Wallet, Wrench, Hammer, MoreHorizontal, History } from 'lucide-react'
+import { Activity, AlertTriangle, Layers, Pencil, Search, Trash2, Bed, Camera, CheckCircle2, ChevronRight, ClipboardList, Clock, Coffee, FileText, Fuel, HardHat, Home, LogIn, LogOut, MapPin, Plus, Receipt, Ruler, Truck, User, Wallet, Wrench, Hammer, MoreHorizontal, History } from 'lucide-react'
 import { useApp, empBalance, projectStats, woStats, runningReports } from '../lib/domain'
 import { db, setSession, toast, confirmDialog, type Rec } from '../lib/store'
-import { cn, fmtDate, money, num, sum, today, daysAgo } from '../lib/utils'
-import { Avatar, Badge, Button, Card, Empty, PageHeader, Progress, StatCard, Tabs } from '../components/ui'
+import { cn, fmtDate, money, moneyShort, num, sum, today, daysAgo } from '../lib/utils'
+import { Avatar, Badge, Button, Card, CardHeader, CountUp, Empty, PageHeader, Progress, Reveal, StatCard, Tabs } from '../components/ui'
+import { AreaTrend, Donut, PALETTE } from '../components/charts'
+import { Spark } from './home'
 import { FieldWrap, FilesInput, Thumbs } from '../components/forms'
 import { Logo } from '../layout/Logo'
 import { FormPage, FormSection } from '../components/FormPage'
@@ -70,18 +72,94 @@ export function MobileShell() {
 /* ------------------------------------------------------------------ home */
 export function MobileHome() {
   const { app, emp } = useMe(); const projects = useMyProjects(); const nav = useNavigate()
-  const bal = empBalance(emp?.id); const myReports = app.d.siteReports.filter((r) => r.engineerId === emp?.id); const doneToday = myReports.some((r) => r.date === today())
+  const [metric, setMetric] = useState<'meters' | 'workers' | 'spend'>('meters')
+  const bal = empBalance(emp?.id)
+  const myReports = app.d.siteReports.filter((r) => r.engineerId === emp?.id)
+  const myExp = app.d.expenses.filter((e) => e.employeeId === emp?.id)
+  const doneToday = myReports.some((r) => r.date === today())
   const att = app.d.attendance.find((a) => a.employeeId === emp?.id && a.date === today())
-  const Q = ({ to, icon: I, label, sub, tone }: any) => <Link to={to}><motion.div whileTap={{ scale: 0.96 }} className="card p-4 h-full"><div className={cn('size-12 rounded-2xl grid place-items-center mb-3', tone)}><I size={24} /></div><p className="font-display font-bold text-[15px] leading-tight">{label}</p><p className="text-xs text-muted mt-0.5">{sub}</p></motion.div></Link>
+  const month = today().slice(0, 7)
+  const monthReports = myReports.filter((r) => r.date.slice(0, 7) === month)
+  const days = Array.from({ length: 14 }, (_, i) => daysAgo(13 - i))
+  const series = days.map((d) => ({ name: d.slice(8) + '/' + d.slice(5, 7), meters: sum(myReports.filter((r) => r.date === d), (r) => r.metersToday), workers: sum(myReports.filter((r) => r.date === d), (r) => +r.manpower || 0), spend: sum(myExp.filter((e) => e.date === d && e.status !== 'Rejected'), (e) => +e.amount || 0) }))
+  const pendingAmt = sum(myExp.filter((e) => e.status === 'Pending'), (e) => +e.amount || 0)
+  const byStatus = ['Approved', 'Pending', 'Rejected'].map((st) => ({ st, n: myExp.filter((e) => e.status === st).length, amt: sum(myExp.filter((e) => e.status === st), (e) => +e.amount || 0) }))
+  const totalN = Math.max(1, myExp.length)
+  const cat: Record<string, number> = {}; myExp.filter((e) => e.status !== 'Rejected').forEach((e) => { cat[e.category] = (cat[e.category] || 0) + (+e.amount || 0) })
+  const catData = Object.entries(cat).sort((x, y) => y[1] - x[1]).map(([name, value], i) => ({ name, value, color: PALETTE[i % PALETTE.length] }))
+  const rejected = myExp.filter((e) => e.status === 'Rejected')
+  const recent = [
+    ...myReports.map((r) => ({ id: r.id, date: r.date, kind: 'report', title: `${num(r.metersToday)} m laid · ${r.manpower} workers`, sub: db.get('workOrders', r.woId)?.woNumber, status: r.status, to: '/m/report' })),
+    ...myExp.map((e) => ({ id: e.id, date: e.date, kind: 'expense', title: `${money(e.amount)} · ${e.category}`, sub: e.payMode, status: e.status, to: '/m/expense' })),
+  ].sort((x, y) => y.date.localeCompare(x.date)).slice(0, 6)
+  const delta = (arr: number[]) => { const h = Math.floor(arr.length / 2); const a = sum(arr.slice(h), (x) => x), b = sum(arr.slice(0, h), (x) => x); return b ? Math.round(((a - b) / b) * 100) : 0 }
+  const kpis = [
+    { label: 'Meters this month', num: sum(monthReports, (r) => r.metersToday), fmt: (n: number) => num(Math.round(n)) + ' m', series: series.map((x) => x.meters), color: '#14B8A6', icon: Ruler, note: `${monthReports.length} reports submitted`, trend: true },
+    { label: 'Avg workers on site', num: monthReports.length ? sum(monthReports, (r) => +r.manpower || 0) / monthReports.length : 0, fmt: (n: number) => String(Math.round(n)), series: series.map((x) => x.workers), color: '#8B5CF6', icon: User, note: 'per working day', trend: true },
+    { label: 'Advance in hand', num: bal.balance, fmt: money, series: series.map((x) => x.spend), color: '#2850DD', icon: Wallet, note: `${money(bal.given)} received` },
+    { label: 'Pending approval', num: pendingAmt, fmt: money, series: series.map((x) => x.spend), color: '#C9A24B', icon: Clock, note: `${bal.pendingBills} expense${bal.pendingBills === 1 ? '' : 's'} waiting` },
+    { label: 'Total spent', num: bal.spent, fmt: money, series: series.map((x) => x.spend), color: '#E5484D', icon: Receipt, note: 'advance + own pocket' },
+  ]
+  const todo = [
+    { label: 'Check in', done: !!att?.checkIn, sub: att?.checkIn ? `at ${att.checkIn}` : 'Start your day', to: '/m/attendance', icon: Clock },
+    { label: 'Daily report', done: doneToday, sub: doneToday ? 'Submitted' : 'Meters, workers, photos', to: '/m/report?new=1', icon: ClipboardList },
+    { label: 'Check out', done: !!att?.checkOut, sub: att?.checkOut ? `at ${att.checkOut}` : 'End of day', to: '/m/attendance', icon: LogOut },
+  ]
+  const doneCount = todo.filter((t) => t.done).length
+  const pctSpent = bal.given ? Math.min(100, Math.round((bal.fromAdvance / bal.given) * 100)) : 0
+  const hour = new Date().getHours(); const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+  const first = app.user?.name.split(' ')[0]
+  const tone = { Approved: '#10b981', Pending: '#f59e0b', Rejected: '#f43f5e' } as Record<string, string>
+  const btn = 'inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-white border border-line text-sm font-semibold hover:border-brand-300 hover:text-brand-700 transition'
   return (
-    <div className="space-y-5 pb-8">
-      <div><p className="text-sm text-muted">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h2 className="font-display font-extrabold text-2xl">Hello, {app.user?.name.split(' ')[0]} 👋</h2></div>
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className={cn('rounded-3xl p-4 flex items-center gap-4', doneToday ? 'bg-emerald-50 border border-emerald-200' : 'bg-amber-50 border border-amber-200')}><div className={cn('size-12 rounded-2xl grid place-items-center', doneToday ? 'bg-emerald-500 text-white' : 'bg-amber-500 text-white')}>{doneToday ? <CheckCircle2 /> : <ClipboardList />}</div><div className="flex-1"><p className="font-bold">{doneToday ? 'Today\'s report submitted' : 'Today\'s report is pending'}</p><p className="text-xs text-slate-600">{doneToday ? 'Great work! Thank you.' : 'Takes less than 2 minutes'}</p></div>{!doneToday && <Button size="sm" onClick={() => nav('/m/report')}>Submit</Button>}</motion.div>
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4"><Q to="/m/report?new=1" icon={ClipboardList} label="Daily Work Entry" sub="Meters, manpower, photos" tone="bg-brand-50 text-brand-600" /><Q to="/m/expense?new=1" icon={Receipt} label="Add Expense" sub="Petrol, food, travel…" tone="bg-amber-50 text-amber-600" /><Q to="/m/expense?new=bill" icon={Camera} label="Upload Bill Photo" sub="Snap the receipt" tone="bg-violet-50 text-violet-600" /><Q to="/m/attendance" icon={Clock} label="Attendance" sub={att?.checkIn ? `In at ${att.checkIn}${att.checkOut ? ' · Out ' + att.checkOut : ''}` : 'Check in / out'} tone="bg-emerald-50 text-emerald-600" /></div>
-      <div className="grid xl:grid-cols-3 gap-5 items-start">
-      <Link to="/m/expense?new=1"><motion.div whileTap={{ scale: 0.98 }} className="rounded-3xl bg-gradient-to-br from-navy-900 to-brand-700 text-white p-5 relative overflow-hidden"><div className="absolute -right-8 -bottom-8 size-32 rounded-full bg-gold-500/25 blur-2xl" /><div className="flex items-center justify-between relative"><div><p className="text-white/60 text-xs font-semibold uppercase tracking-wide">Advance balance in hand</p><p className="font-display font-extrabold text-[34px] mt-1">{money(bal.balance)}</p></div><Wallet size={34} className="text-gold-400" /></div><div className="mt-4 flex gap-6 text-xs relative"><span><span className="text-white/55">Received</span> <b className="text-sm ml-1">{money(bal.given)}</b></span><span><span className="text-white/55">Spent</span> <b className="text-sm ml-1">{money(bal.fromAdvance)}</b></span></div><Progress value={bal.given ? (bal.fromAdvance / bal.given) * 100 : 0} tone="gold" className="mt-3 !bg-white/15" height={6} /></motion.div></Link>
-      <div className="xl:col-span-2"><div className="flex items-center justify-between mb-3"><h3 className="font-display font-bold text-lg">My Projects</h3><Link to="/m/projects" className="text-sm font-semibold text-brand-600">See all</Link></div>
-        <div className="grid md:grid-cols-2 gap-4">{projects.slice(0, 4).map((p) => { const s = projectStats(p); return <Link key={p.id} to={`/m/projects/${p.id}`}><motion.div whileTap={{ scale: 0.98 }} className="card p-4 h-full"><div className="flex justify-between items-start gap-3"><div className="min-w-0"><p className="text-[11px] font-bold text-brand-600 tracking-wider">{p.code}</p><p className="font-display font-bold leading-snug">{p.name}</p><p className="text-xs text-muted mt-1 flex items-center gap-1"><MapPin size={12} />{p.location}</p></div><ChevronRight className="text-slate-300 shrink-0 mt-2" /></div><div className="flex items-center gap-3 mt-3"><Progress value={s.pct} /><b className="text-sm">{s.pct}%</b></div></motion.div></Link> })}</div></div>
+    <div className="pb-8">
+      <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div><p className="text-sm text-muted font-medium">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p><h1 className="font-display font-extrabold text-[28px] sm:text-[32px] leading-tight mt-1">{greet}, {first} 👋</h1><p className="text-sm text-muted mt-0.5">{emp?.designation || 'Site Engineer'} · {db.get('companies', emp?.companyId)?.name}</p></div>
+        <div className="flex flex-wrap gap-2.5"><Link to="/m/attendance" className={btn}><Clock size={16} />{att?.checkIn ? (att.checkOut ? 'Day complete' : 'Check out') : 'Check in'}</Link><Link to="/m/expense?new=1" className={btn}><Receipt size={16} />Add expense</Link><Link to="/m/report?new=1" className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-navy-900 text-white text-sm font-semibold hover:bg-navy-800 transition"><Plus size={16} />Daily work entry</Link></div>
+      </div>
+
+      <div className="card grid grid-cols-2 lg:grid-cols-5 divide-y lg:divide-y-0 lg:divide-x divide-line mb-6 overflow-hidden">
+        {kpis.map((k) => { const d = delta(k.series); const up = d >= 0; return (
+          <div key={k.label} className="p-5 hover:bg-slate-50/60 transition min-w-0">
+            <div className="flex items-center justify-between gap-2"><p className="text-[12px] font-semibold text-muted truncate">{k.label}</p><span className="size-7 rounded-lg grid place-items-center shrink-0" style={{ background: k.color + '1a', color: k.color }}><k.icon size={14} /></span></div>
+            <p className="font-display font-extrabold text-[24px] mt-1.5 tracking-tight truncate"><CountUp value={k.num} format={k.fmt} /></p>
+            <div className="flex items-center gap-1.5 mt-1">{k.trend && <span className={cn('text-[11.5px] font-bold', up ? 'text-emerald-600' : 'text-rose-600')}>{up ? '▲' : '▼'} {Math.abs(d)}%</span>}<span className="text-[11.5px] text-muted font-medium truncate">{k.note}</span></div>
+            <div className="mt-2 -mx-1"><Spark data={k.series} color={k.color} /></div>
+          </div>) })}
+      </div>
+
+      <div className="grid xl:grid-cols-3 gap-5 mb-6">
+        <Reveal className="xl:col-span-2"><Card className="h-full"><CardHeader title="My performance" subtitle="Last 14 days" icon={<Activity size={18} />} action={<Tabs value={metric} onChange={setMetric} tabs={[{ id: 'meters', label: 'Meters' }, { id: 'workers', label: 'Workers' }, { id: 'spend', label: 'Spend' }]} />} />
+          <div className="px-3 pb-4"><AreaTrend data={series.map((x) => ({ name: x.name, v: (x as any)[metric] }))} money={metric === 'spend'} series={[{ key: 'v', label: metric === 'meters' ? 'Meters laid' : metric === 'workers' ? 'Workers' : 'Spend', color: metric === 'meters' ? PALETTE[2] : metric === 'workers' ? PALETTE[3] : PALETTE[1] }]} height={265} /></div></Card></Reveal>
+        <Reveal delay={0.08}><Card className="h-full"><CardHeader title="Where the money went" subtitle="Expenses by category" icon={<Layers size={18} />} />
+          {catData.length ? <><Donut height={190} money data={catData.slice(0, 6)} center={{ label: 'Total spent', value: moneyShort(sum(catData, (c) => c.value)) }} />
+            <div className="px-5 pb-5 space-y-2">{catData.slice(0, 4).map((c) => <div key={c.name} className="flex items-center justify-between text-sm"><span className="flex items-center gap-2 text-slate-600 min-w-0"><i className="size-2.5 rounded-full shrink-0" style={{ background: c.color }} /><span className="truncate">{c.name}</span></span><b>{money(c.value)}</b></div>)}</div></> : <Empty title="No expenses yet" />}</Card></Reveal>
+      </div>
+
+      <div className="grid lg:grid-cols-3 gap-5 mb-6">
+        <Reveal><Card className="h-full"><CardHeader title="Today's checklist" subtitle={`${doneCount} of 3 done`} icon={<CheckCircle2 size={18} />} />
+          <div className="px-5 pb-5"><Progress value={Math.round((doneCount / 3) * 100)} tone={doneCount === 3 ? 'green' : 'brand'} height={8} />
+            <div className="mt-4 space-y-2.5">{todo.map((t) => <Link key={t.label} to={t.to} className="flex items-center gap-3 p-3 rounded-2xl border border-line hover:border-brand-300 hover:bg-brand-50/40 transition"><span className={cn('size-9 rounded-xl grid place-items-center shrink-0', t.done ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-400')}>{t.done ? <CheckCircle2 size={18} /> : <t.icon size={18} />}</span><div className="flex-1 min-w-0"><p className="text-sm font-semibold">{t.label}</p><p className="text-xs text-muted">{t.sub}</p></div>{!t.done && <ChevronRight size={16} className="text-slate-300" />}</Link>)}</div></div></Card></Reveal>
+        <Reveal delay={0.05}><Card className="h-full"><CardHeader title="Advance balance" subtitle="Cash given by the office" icon={<Wallet size={18} />} />
+          <div className="px-5 pb-5"><p className="font-display font-extrabold text-[34px] leading-none">{money(bal.balance)}</p><p className="text-xs text-muted mt-1">available to spend</p>
+            <div className="mt-5"><div className="flex justify-between text-xs font-semibold mb-1.5"><span className="text-slate-500">Used {pctSpent}%</span><span className="text-slate-500">{money(bal.fromAdvance)} of {money(bal.given)}</span></div><Progress value={pctSpent} tone={pctSpent > 85 ? 'red' : 'gold'} height={8} /></div>
+            <div className="mt-4 divide-y divide-line/70 text-sm"><div className="flex justify-between py-2"><span className="text-slate-500">Received</span><b>{money(bal.given)}</b></div><div className="flex justify-between py-2"><span className="text-slate-500">Spent from advance</span><b>{money(bal.fromAdvance)}</b></div><div className="flex justify-between py-2"><span className="text-slate-500">Own pocket</span><b>{money(bal.ownPocket)}</b></div><div className="flex justify-between py-2"><span className="text-slate-500">To be reimbursed</span><b className="text-amber-600">{money(bal.reimbursable)}</b></div></div></div></Card></Reveal>
+        <Reveal delay={0.1}><Card className="h-full"><CardHeader title="Expense approvals" subtitle={`${myExp.length} submitted`} icon={<Receipt size={18} />} action={<Link to="/m/expense" className="text-sm font-semibold text-brand-600">View</Link>} />
+          <div className="px-5 pb-5"><div className="flex h-3 rounded-full overflow-hidden bg-slate-100">{byStatus.map((x) => <div key={x.st} style={{ width: `${(x.n / totalN) * 100}%`, background: tone[x.st] }} title={`${x.st}: ${x.n}`} />)}</div>
+            <div className="mt-4 space-y-3">{byStatus.map((x) => <div key={x.st} className="flex items-center gap-3"><i className="size-3 rounded-full shrink-0" style={{ background: tone[x.st] }} /><span className="text-sm flex-1">{x.st}</span><span className="text-xs text-muted">{x.n} bill{x.n === 1 ? '' : 's'}</span><b className="text-sm w-24 text-right">{money(x.amt)}</b></div>)}</div></div></Card></Reveal>
+      </div>
+
+      <div className="grid xl:grid-cols-3 gap-5">
+        <Reveal><Card className="h-full"><CardHeader title="My projects" subtitle="Pipeline progress" icon={<HardHat size={18} />} action={<Link to="/m/projects" className="text-sm font-semibold text-teal-700">All</Link>} />
+          <div className="px-5 pb-5 space-y-5">{projects.map((pr) => { const st = projectStats(pr); return <Link key={pr.id} to={`/m/projects/${pr.id}`} className="block group"><div className="flex justify-between text-sm mb-1.5"><span className="font-semibold truncate pr-3 group-hover:text-teal-700">{pr.name}</span><b>{st.pct}%</b></div><Progress value={st.pct} tone="green" height={7} /><div className="flex justify-between text-[11.5px] text-muted mt-1.5"><span>{num(st.done)} m done</span><span>{num(st.pending)} m remaining</span></div></Link> })}{!projects.length && <p className="text-sm text-muted">No projects assigned yet.</p>}</div></Card></Reveal>
+        <Reveal delay={0.06}><Card className="h-full"><CardHeader title="Needs attention" subtitle={`${rejected.length + (doneToday ? 0 : 1)} item(s)`} icon={<AlertTriangle size={18} />} />
+          <div className="px-5 pb-5 space-y-2">
+            {!doneToday && <Link to="/m/report?new=1" className="flex items-center gap-3 p-3 rounded-2xl border border-line hover:border-brand-300 hover:bg-brand-50/40 transition"><span className="size-2.5 rounded-full bg-amber-500" /><span className="text-sm flex-1">Today's daily report is pending</span><ChevronRight size={16} className="text-slate-300" /></Link>}
+            {rejected.slice(0, 4).map((e) => <Link key={e.id} to="/m/expense" className="flex items-center gap-3 p-3 rounded-2xl border border-line hover:border-brand-300 hover:bg-brand-50/40 transition"><span className="size-2.5 rounded-full bg-rose-500" /><span className="text-sm flex-1">{money(e.amount)} {e.category} was rejected</span><ChevronRight size={16} className="text-slate-300" /></Link>)}
+            {doneToday && !rejected.length && <div className="text-center py-8"><span className="mx-auto size-12 rounded-full bg-emerald-50 text-emerald-600 grid place-items-center"><CheckCircle2 size={24} /></span><p className="text-sm font-semibold mt-3">All caught up</p><p className="text-xs text-muted">Nothing needs your attention.</p></div>}
+          </div></Card></Reveal>
+        <Reveal delay={0.12}><Card className="h-full"><CardHeader title="Recent activity" subtitle="Reports & expenses" icon={<Activity size={18} />} />
+          <div className="px-5 pb-5 space-y-3.5">{recent.map((r) => <Link key={r.kind + r.id} to={r.to} className="flex items-center gap-3"><span className={cn('size-9 rounded-xl grid place-items-center shrink-0', r.kind === 'report' ? 'bg-teal-100 text-teal-600' : 'bg-amber-100 text-amber-700')}>{r.kind === 'report' ? <ClipboardList size={16} /> : <Receipt size={16} />}</span><div className="flex-1 min-w-0"><p className="text-sm font-semibold truncate">{r.title}</p><p className="text-xs text-muted truncate">{fmtDate(r.date)}{r.sub ? ` · ${r.sub}` : ''}</p></div><Badge>{r.status}</Badge></Link>)}{!recent.length && <p className="text-sm text-muted">Nothing yet.</p>}</div></Card></Reveal>
       </div>
     </div>
   )
