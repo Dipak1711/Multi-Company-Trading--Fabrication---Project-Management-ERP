@@ -43,35 +43,69 @@ function Leaf({ to, label, color, onNavigate, badge, indent, tone, icon }: { to:
   )
 }
 
-const Spark = ({ data, color }: { data: number[]; color: string }) => {
-  if (data.length < 2) data = [0, 0]
-  const max = Math.max(1, ...data); const W = 58, H = 24; const pts = data.map((v, i) => [3 + (i / Math.max(1, data.length - 1)) * (W - 6), H - 3 - (v / max) * (H - 7)])
-  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ')
-  return <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="shrink-0"><path d={`${d} L${W} ${H} L0 ${H}Z`} fill={color} opacity=".12" /><path d={d} fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /><circle cx={pts[pts.length - 1][0]} cy={pts[pts.length - 1][1]} r="2.3" fill={color} /></svg>
-}
-function SidebarPulse() {
+const CO_COLORS = ['#2850DD', '#C9A24B', '#0D9488', '#7C3AED']
+function SidebarScene() {
   const app = useApp()
-  const series = (rows: any[], key: (r: any) => number) => [...new Set(rows.map((r) => r.date))].sort().slice(-9).map((d) => rows.filter((r) => r.date === d).reduce((s, r) => s + (Number(key(r)) || 0), 0))
-  const latest = (rows: any[]) => rows.map((r) => r.date).sort().pop() as string | undefined
-  const make = (rows: any[], key: (r: any) => number) => { const l = latest(rows); return { s: series(rows, key), v: l ? rows.filter((r) => r.date === l).reduce((s, r) => s + (Number(key(r)) || 0), 0) : 0, l } }
-  const inv = make(app.scoped('invoices').filter((i) => !i.intercompany), (r) => r.subtotal), prod = make(app.scoped('productionEntries'), (r) => r.producedQty), site = make(app.scoped('siteReports'), (r) => r.metersToday)
-  const when = (l?: string) => (!l ? 'No activity' : l === today() ? 'Today' : fmtDate(l).slice(0, 6))
-  const rows = [
-    { to: '/trading/dashboard', icon: TrendingUp, c: '#2850DD', label: 'Sales billed', value: moneyShort(inv.v), when: when(inv.l), s: inv.s },
-    { to: '/fabrication/dashboard', icon: Factory, c: '#D97706', label: 'Units produced', value: `${prod.v.toLocaleString('en-IN')} units`, when: when(prod.l), s: prod.s },
-    { to: '/projects/dashboard', icon: HardHat, c: '#0D9488', label: 'Pipeline laid', value: `${site.v.toLocaleString('en-IN')} m`, when: when(site.l), s: site.s },
-  ]
+  const reports = app.scoped('siteReports'); const latest = reports.map((r) => r.date).sort().pop()
+  const meters = reports.filter((r) => r.date === latest).reduce((s, r) => s + (Number(r.metersToday) || 0), 0)
+  const idx = Math.max(0, app.d.companies.findIndex((c: any) => c.id === app.cid)); const color = app.isAll ? '#0B1B3A' : CO_COLORS[idx % 4]
+  const name = app.isAll ? 'NEXORA GROUP' : (app.company?.name || '').toUpperCase().split(' ').slice(0, 2).join(' ')
+  const short = app.isAll ? 'ALL' : app.company?.short
+  const strip = (
+    <Link to="/projects/daily" className="hidden [@media(max-height:820px)]:flex group items-center gap-3 rounded-2xl bg-white border border-slate-200 shadow-soft px-3 py-2.5">
+      <span className="size-9 rounded-xl grid place-items-center text-white text-[10px] font-extrabold shrink-0" style={{ background: color }}>{short}</span>
+      <span className="flex-1 min-w-0 leading-tight"><span className="block text-[10.5px] font-semibold text-slate-400 truncate">{name} · {!latest ? 'no data' : latest === today() ? 'Today' : fmtDate(latest).slice(0, 6)}</span><span className="block text-[13.5px] font-bold text-ink">{meters.toLocaleString('en-IN')} m laid</span></span>
+      <ArrowRight size={15} className="text-slate-300 group-hover:text-teal-600 transition" />
+    </Link>
+  )
   return (
-    <div className="p-3 shrink-0">
-      <div className="rounded-2xl bg-white border border-slate-200 shadow-soft p-3">
-        <div className="flex items-center justify-between px-1 pb-2"><p className="text-[12px] font-bold text-ink flex items-center gap-1.5"><span className="relative flex size-2"><span className="absolute inline-flex size-full rounded-full bg-emerald-400 opacity-70 animate-ping" /><span className="relative inline-flex size-2 rounded-full bg-emerald-500" /></span>Latest activity</p><span className="text-[10.5px] font-semibold text-slate-400">recent trend</span></div>
-        <div className="space-y-1">{rows.map((r) => (
-          <Link key={r.label} to={r.to} className="group flex items-center gap-2.5 rounded-xl px-1.5 py-1.5 hover:bg-slate-50 transition">
-            <span className="size-8 rounded-lg grid place-items-center shrink-0" style={{ background: r.c + '18', color: r.c }}><r.icon size={16} /></span>
-            <span className="flex-1 min-w-0 leading-tight"><span className="block text-[10.5px] font-semibold text-slate-400">{r.label} · {r.when}</span><span className="block text-[13.5px] font-bold text-ink truncate">{r.value}</span></span>
-            <Spark data={r.s} color={r.c} />
-          </Link>))}</div>
-      </div>
+    <div className="p-3 shrink-0 border-t border-slate-200/70 bg-[#f8f9fc]">
+      {strip}
+      <Link to="/projects/daily" className="group block [@media(max-height:820px)]:hidden rounded-2xl overflow-hidden bg-white border border-slate-200 shadow-soft hover:shadow-lift transition-shadow">
+        <div className="relative">
+          <svg viewBox="0 12 260 104" className="block w-full h-auto" role="img" aria-label="Animated pipeline illustration">
+            <defs>
+              <linearGradient id="sc-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#dbeafe" /><stop offset="1" stopColor="#f8fbff" /></linearGradient>
+              <linearGradient id="sc-pipe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#6f95ff" /><stop offset=".55" stopColor="#2850dd" /><stop offset="1" stopColor="#1b3aa6" /></linearGradient>
+              <linearGradient id="sc-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f3d27a" /><stop offset="1" stopColor="#c9a24b" /></linearGradient>
+            </defs>
+            <rect width="260" height="124" fill="url(#sc-bg)" />
+            <circle cx="226" cy="26" r="13" fill="#ffe08a"><animate attributeName="r" values="12;14;12" dur="5s" repeatCount="indefinite" /></circle>
+            <g fill="#fff" opacity=".95"><g><ellipse cx="52" cy="30" rx="16" ry="7" /><ellipse cx="64" cy="26" rx="11" ry="7" /><ellipse cx="42" cy="27" rx="9" ry="6" /><animateTransform attributeName="transform" type="translate" values="-10 0;20 0;-10 0" dur="14s" repeatCount="indefinite" /></g><g><ellipse cx="170" cy="44" rx="13" ry="5.5" /><ellipse cx="180" cy="41" rx="9" ry="5.5" /><animateTransform attributeName="transform" type="translate" values="12 0;-14 0;12 0" dur="11s" repeatCount="indefinite" /></g></g>
+            {/* ground */}
+            <rect y="104" width="260" height="20" fill="#cfe0f5" /><rect y="104" width="260" height="3" fill="#b7cfee" />
+            {/* main pipe */}
+            <rect x="-4" y="84" width="268" height="15" rx="7.5" fill="url(#sc-pipe)" />
+            <rect x="-4" y="86" width="268" height="3" rx="1.5" fill="#fff" opacity=".35" />
+            {[34, 96, 158, 220].map((x) => <rect key={x} x={x} y="81" width="6" height="21" rx="2" fill="#1b3aa6" />)}
+            <line x1="0" y1="91.5" x2="260" y2="91.5" stroke="#bfe9ff" strokeWidth="3" strokeLinecap="round" strokeDasharray="10 14" opacity=".95"><animate attributeName="stroke-dashoffset" from="48" to="0" dur="1.6s" repeatCount="indefinite" /></line>
+            {/* riser + top pipe */}
+            <rect x="170" y="52" width="12" height="36" fill="url(#sc-pipe)" /><rect x="170" y="45" width="100" height="11" rx="5.5" fill="url(#sc-pipe)" />
+            <rect x="167" y="52" width="18" height="5" rx="2" fill="#1b3aa6" /><rect x="167" y="80" width="18" height="5" rx="2" fill="#1b3aa6" />
+            <line x1="176" y1="86" x2="176" y2="52" stroke="#bfe9ff" strokeWidth="3" strokeLinecap="round" strokeDasharray="8 10"><animate attributeName="stroke-dashoffset" from="0" to="-36" dur="1.2s" repeatCount="indefinite" /></line>
+            <line x1="176" y1="50.5" x2="262" y2="50.5" stroke="#bfe9ff" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="8 10"><animate attributeName="stroke-dashoffset" from="36" to="0" dur="1.3s" repeatCount="indefinite" /></line>
+            {/* valve wheel */}
+            <rect x="174" y="34" width="4" height="12" fill="#8a6a25" />
+            <g transform="translate(176 30)"><g stroke="url(#sc-gold)" strokeWidth="2.6" strokeLinecap="round"><line x1="-11" y1="0" x2="11" y2="0" /><line x1="0" y1="-11" x2="0" y2="11" /><line x1="-7.8" y1="-7.8" x2="7.8" y2="7.8" /><line x1="-7.8" y1="7.8" x2="7.8" y2="-7.8" /></g><circle r="11" fill="none" stroke="#c9a24b" strokeWidth="2.2" /><circle r="2.6" fill="#8a6a25" /><animateTransform attributeName="transform" type="rotate" additive="sum" from="0" to="360" dur="9s" repeatCount="indefinite" /></g>
+            {/* pressure gauge */}
+            <g transform="translate(222 31)"><rect x="-1" y="6" width="2" height="9" fill="#64748b" /><circle r="8" fill="#fff" stroke="#c9a24b" strokeWidth="2" /><line x1="0" y1="0" x2="0" y2="-5.5" stroke="#e5484d" strokeWidth="1.6" strokeLinecap="round"><animateTransform attributeName="transform" type="rotate" values="-50;40;-50" dur="4s" repeatCount="indefinite" /></line><circle r="1.4" fill="#334155" /></g>
+            {/* drip */}
+            <circle cx="6" cy="102" r="2.4" fill="#4f9cff"><animate attributeName="cy" values="100;118" dur="1.8s" repeatCount="indefinite" /><animate attributeName="opacity" values="1;0" dur="1.8s" repeatCount="indefinite" /></circle>
+            </svg>
+          {/* company sticker */}
+          <div className="absolute left-2.5 top-2.5 -rotate-[4deg] group-hover:rotate-0 transition-transform duration-300">
+            <div className="flex items-center gap-1.5 rounded-xl bg-white pl-1.5 pr-2.5 py-1 shadow-[0_6px_14px_-6px_rgba(11,27,58,.45)]" style={{ border: `2px dashed ${color}55` }}>
+              <span className="size-6 rounded-lg grid place-items-center text-white text-[9.5px] font-extrabold" style={{ background: color }}>{short}</span>
+              <span className="text-[9.5px] font-extrabold tracking-wider max-w-[104px] truncate" style={{ color }}>{name}</span>
+            </div>
+          </div>
+        </div>
+        <div className="px-3.5 py-2.5 flex items-center gap-3 border-t border-slate-100">
+          <span className="size-8 rounded-lg grid place-items-center bg-teal-100 text-teal-600 shrink-0"><HardHat size={16} /></span>
+          <span className="flex-1 min-w-0 leading-tight"><span className="block text-[10.5px] font-semibold text-slate-400">Pipeline laid · {!latest ? 'no data' : latest === today() ? 'Today' : fmtDate(latest).slice(0, 6)}</span><span className="block text-[14px] font-bold text-ink">{meters.toLocaleString('en-IN')} m</span></span>
+          <ArrowRight size={15} className="text-slate-300 group-hover:text-teal-600 group-hover:translate-x-0.5 transition" />
+        </div>
+      </Link>
     </div>
   )
 }
@@ -88,7 +122,8 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="h-full flex flex-col bg-[#f8f9fc] border-r border-slate-200/80 relative">
       <div className="px-5 h-[76px] flex items-center shrink-0"><Logo light /></div>
-      <nav className="flex-1 overflow-y-auto thin-scroll px-3 pb-4 space-y-1.5">
+      <div className="relative flex-1 min-h-0 flex flex-col">
+      <nav className="flex-1 overflow-y-auto thin-scroll px-3 pb-6 space-y-1.5">
         <NavLink to="/home" end onClick={onNavigate} className="block">
           {({ isActive }) => <div className={cn('flex items-center gap-3 rounded-2xl px-2 py-2 transition-all', isActive ? 'bg-white shadow-soft border border-gold-400/50' : 'hover:bg-white/70 border border-transparent')}><span className="size-10 rounded-2xl grid place-items-center text-gold-400 bg-gradient-to-br from-navy-800 to-navy-950 ring-1 ring-gold-500/40 shadow-[0_8px_18px_-8px_rgba(11,27,58,.9)]" style={isActive ? { boxShadow: '0 8px 18px -6px rgba(201,162,75,.65)' } : undefined}>{HOME_ICON}</span><span className="font-bold text-[14.5px] text-ink">Dashboard</span></div>}
         </NavLink>
@@ -135,7 +170,9 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           )
         })}
       </nav>
-      <SidebarPulse />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#f8f9fc] to-transparent" />
+      </div>
+      <SidebarScene />
     </div>
   )
 }
