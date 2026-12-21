@@ -38,47 +38,71 @@ export function DailyReportForm({ initial, onSaved, mobile, onCancel }: { initia
     const e: Record<string, string> = {}
     if (!v.projectId) e.projectId = 'Select a project'; if (!v.woId) e.woId = 'Select a work order'; if (!v.date) e.date = 'Select the date'
     if (v.metersToday === '' || +v.metersToday < 0) e.metersToday = 'Enter meters completed today (0 if none)'; if (v.manpower === '' || +v.manpower < 0) e.manpower = 'Enter manpower on site'
-    if (!v.workDescription?.trim()) e.workDescription = 'Briefly describe the work done'
     setErr(e); if (Object.keys(e).length) return toast.error('Please complete the highlighted fields')
-    const rec = { ...v, companyId: proj!.companyId, metersToday: +v.metersToday, pipesInstalled: +v.pipesInstalled || 0, manpower: +v.manpower, submittedAt: initial?.submittedAt || new Date().toISOString() }
+    const rec = { ...v, workDescription: v.workDescription?.trim() || 'Daily work executed', companyId: proj!.companyId, metersToday: +v.metersToday, pipesInstalled: +v.pipesInstalled || 0, manpower: +v.manpower, submittedAt: initial?.submittedAt || new Date().toISOString() }
     const saved = initial ? (db.update('siteReports', initial.id, rec), db.get('siteReports', initial.id)!) : db.insert('siteReports', rec)
     toast.success(initial ? 'Report updated' : 'Daily report submitted ✓'); onSaved(saved)
   }
   const inp = mobile ? 'input !py-3.5 !text-base !rounded-2xl' : 'input'
-  const Fw = ({ k, label, children, req }: any) => <FieldWrap label={label} required={req} error={err[k]}>{children}</FieldWrap>
+  const [more, setMore] = useState(!!(initial && (initial.location || initial.machinery || initial.remarks || initial.docs?.length)))
+  const Fw = ({ k, label, children, req, hint }: any) => <FieldWrap label={label} required={req} error={err[k]} hint={hint}>{children}</FieldWrap>
+  const errKeys = (keys: string[]) => keys.some((k) => err[k])
   return (
-    <div className={cn('grid gap-4', mobile ? 'grid-cols-1' : 'sm:grid-cols-2')}>
-      <Fw k="projectId" label="Project" req><select className={cn(inp, err.projectId && 'err')} value={v.projectId || ''} onChange={(e) => pickProject(e.target.value)}><option value="">Select project…</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Fw>
-      <Fw k="woId" label="Work order" req><select className={cn(inp, err.woId && 'err')} value={v.woId || ''} onChange={(e) => pickWO(e.target.value)} disabled={!v.projectId}><option value="">Select work order…</option>{wos.map((w) => <option key={w.id} value={w.id}>{w.woNumber} · {w.pipeCategory} {w.pipeSize}mm</option>)}</select></Fw>
-      <Fw k="date" label="Date" req><input type="date" className={inp} value={v.date || ''} max={today()} onChange={(e) => set({ date: e.target.value })} /></Fw>
-      <Fw k="location" label="Site location / chainage"><input className={inp} value={v.location || ''} onChange={(e) => set({ location: e.target.value })} placeholder="e.g. Ch. 4+200 – 4+450" /></Fw>
-      <Fw k="pipeSize" label="Pipe size"><input className={inp} value={v.pipeSize || ''} onChange={(e) => set({ pipeSize: e.target.value })} placeholder="e.g. 315 mm" /></Fw>
-      <Fw k="metersToday" label="Total meters completed today" req><input type="number" inputMode="decimal" className={cn(inp, err.metersToday && 'err', mobile && '!text-2xl !font-bold')} value={v.metersToday} onChange={(e) => onMeters(e.target.value)} placeholder="0" /></Fw>
-      {calc && (
-        <div className={cn('rounded-2xl p-4 bg-gradient-to-br from-brand-50 to-white border border-brand-100', !mobile && 'sm:col-span-2')}>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-brand-700 mb-3">Auto-calculated progress</p>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-            {[['Previous', calc.prev], ['Today', calc.today], ['Total done', calc.total], ['Remaining', calc.remaining]].map(([l, x]: any) => <div key={l} className="bg-white rounded-xl py-2.5 border border-line"><p className="text-[11px] text-muted">{l}</p><p className="font-display font-extrabold text-lg">{num(x)} m</p></div>)}
-          </div>
-          <div className="mt-3 flex items-center gap-3"><Progress value={calc.pct} /><b className="text-sm w-14 text-right">{calc.pct}%</b></div>
-          {calc.over && <p className="text-xs text-amber-700 mt-2 font-medium">Total exceeds the contracted {num(calc.contracted)} m — please verify.</p>}
+    <div className="space-y-5">
+      <FormSection n={1} title="Work details" desc="Which project and work order is this report for?" error={errKeys(['projectId', 'woId', 'date'])}>
+        <div className={cn('grid gap-5', mobile ? 'grid-cols-1' : 'sm:grid-cols-3')}>
+          <Fw k="projectId" label="Project" req><select className={cn(inp, err.projectId && 'err')} value={v.projectId || ''} onChange={(e) => pickProject(e.target.value)}><option value="">Select project…</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Fw>
+          <Fw k="woId" label="Work order" req><select className={cn(inp, err.woId && 'err')} value={v.woId || ''} onChange={(e) => pickWO(e.target.value)} disabled={!v.projectId}><option value="">{v.projectId ? 'Select work order…' : 'Choose a project first'}</option>{wos.map((w) => <option key={w.id} value={w.id}>{w.woNumber} · {w.pipeCategory} {w.pipeSize}mm</option>)}</select></Fw>
+          <Fw k="date" label="Date" req><input type="date" className={inp} value={v.date || ''} max={today()} onChange={(e) => set({ date: e.target.value })} /></Fw>
         </div>
+      </FormSection>
+
+      <FormSection n={2} title="Today's progress" desc="Meters laid and people on site" error={errKeys(['metersToday', 'manpower'])}>
+        <div className={cn('grid gap-5', mobile ? 'grid-cols-1' : 'sm:grid-cols-3')}>
+          <Fw k="metersToday" label="Meters completed today" req><input type="number" inputMode="decimal" className={cn(inp, err.metersToday && 'err', '!font-bold !text-lg')} value={v.metersToday} onChange={(e) => onMeters(e.target.value)} placeholder="0" /></Fw>
+          <Fw k="manpower" label="Manpower on site" req><input type="number" inputMode="numeric" className={cn(inp, err.manpower && 'err', '!font-bold !text-lg')} value={v.manpower} onChange={(e) => set({ manpower: e.target.value })} placeholder="0" /></Fw>
+          <Fw k="status" label="Work status"><select className={inp} value={v.status} onChange={(e) => set({ status: e.target.value })}>{REPORT_STATUS.map((s) => <option key={s}>{s}</option>)}</select></Fw>
+        </div>
+        {calc && (
+          <div className="mt-5 rounded-2xl p-4 bg-white border border-brand-100">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-brand-700 mb-3">Calculated automatically</p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+              {[['Done before', calc.prev], ['Today', calc.today], ['Total done', calc.total], ['Remaining', calc.remaining]].map(([l, x]: any) => <div key={l} className="rounded-xl bg-slate-50 py-2.5"><p className="text-[11px] text-muted">{l}</p><p className="font-display font-extrabold text-lg">{num(x)} m</p></div>)}
+            </div>
+            <div className="mt-3 flex items-center gap-3"><Progress value={calc.pct} /><b className="text-sm w-14 text-right">{calc.pct}%</b></div>
+            {calc.over && <p className="text-xs text-amber-700 mt-2 font-medium">Total exceeds the contracted {num(calc.contracted)} m — please check the number.</p>}
+          </div>
+        )}
+      </FormSection>
+
+      <FormSection n={3} title="Description & photos" desc="What was done today, with site photos" error={errKeys(['workDescription'])}>
+        <div className="space-y-5">
+          <Fw k="workDescription" label="What work was done?"><textarea className={cn(inp, 'min-h-[90px]', err.workDescription && 'err')} value={v.workDescription || ''} onChange={(e) => set({ workDescription: e.target.value })} placeholder="e.g. Trenching, laying and jointing of pipes" /></Fw>
+          <Fw k="photos" label="Site photos"><FilesInput value={v.photos || []} onChange={(x) => set({ photos: x })} capture big={mobile} imagesOnly /></Fw>
+        </div>
+      </FormSection>
+
+      <button type="button" onClick={() => setMore(!more)} className="flex items-center gap-2 text-sm font-semibold text-brand-700 hover:text-brand-800 px-1"><span className={cn('size-6 rounded-full bg-brand-50 grid place-items-center transition-transform', more && 'rotate-45')}><Plus size={14} /></span>{more ? 'Hide extra details' : 'Add more details (location, machinery, remarks, documents)'}</button>
+      {more && (
+        <FormSection n={4} title="More details" desc="Optional — fill only if needed">
+          <div className={cn('grid gap-5', mobile ? 'grid-cols-1' : 'sm:grid-cols-2')}>
+            <Fw k="location" label="Site location / chainage"><input className={inp} value={v.location || ''} onChange={(e) => set({ location: e.target.value })} placeholder="e.g. Ch. 4+200 – 4+450" /></Fw>
+            <Fw k="machinery" label="Machinery used"><input className={inp} value={v.machinery || ''} onChange={(e) => set({ machinery: e.target.value })} placeholder="e.g. JCB, Excavator" /></Fw>
+            <Fw k="pipesInstalled" label="Pipes installed" hint="Filled automatically from meters"><input type="number" inputMode="numeric" className={inp} value={v.pipesInstalled} onChange={(e) => { setTP(true); set({ pipesInstalled: e.target.value }) }} placeholder="0" /></Fw>
+            <Fw k="remarks" label="Remarks"><input className={inp} value={v.remarks || ''} onChange={(e) => set({ remarks: e.target.value })} placeholder="Any issue, delay or instruction" /></Fw>
+            <div className="sm:col-span-2"><Fw k="docs" label="Supporting documents"><FilesInput value={v.docs || []} onChange={(x) => set({ docs: x })} /></Fw></div>
+          </div>
+        </FormSection>
       )}
-      <Fw k="pipesInstalled" label="Number of pipes installed"><input type="number" inputMode="numeric" className={inp} value={v.pipesInstalled} onChange={(e) => { setTP(true); set({ pipesInstalled: e.target.value }) }} placeholder="0" /></Fw>
-      <Fw k="manpower" label="Manpower on site" req><input type="number" inputMode="numeric" className={cn(inp, err.manpower && 'err')} value={v.manpower} onChange={(e) => set({ manpower: e.target.value })} placeholder="0" /></Fw>
-      <Fw k="machinery" label="Machinery used"><input className={inp} value={v.machinery || ''} onChange={(e) => set({ machinery: e.target.value })} placeholder="e.g. JCB, Excavator, Side-boom" /></Fw>
-      <Fw k="status" label="Work status"><select className={inp} value={v.status} onChange={(e) => set({ status: e.target.value })}>{REPORT_STATUS.map((s) => <option key={s}>{s}</option>)}</select></Fw>
-      <div className={mobile ? '' : 'sm:col-span-2'}><Fw k="workDescription" label="Work description" req><textarea className={cn(inp, 'min-h-[84px]', err.workDescription && 'err')} value={v.workDescription || ''} onChange={(e) => set({ workDescription: e.target.value })} placeholder="What was done today?" /></Fw></div>
-      <div className={mobile ? '' : 'sm:col-span-2'}><Fw k="remarks" label="Remarks"><input className={inp} value={v.remarks || ''} onChange={(e) => set({ remarks: e.target.value })} placeholder="Any issue, delay or instruction" /></Fw></div>
-      <div className={mobile ? '' : 'sm:col-span-2'}><Fw k="photos" label="Site photos"><FilesInput value={v.photos || []} onChange={(x) => set({ photos: x })} capture big={mobile} imagesOnly /></Fw></div>
-      <div className={mobile ? '' : 'sm:col-span-2'}><Fw k="docs" label="Supporting documents"><FilesInput value={v.docs || []} onChange={(x) => set({ docs: x })} /></Fw></div>
-      <div className={cn('flex gap-3 pt-2', mobile ? 'sticky bottom-0 bg-white/90 backdrop-blur py-3 -mx-1 px-1' : 'sm:col-span-2 justify-end')}>
+
+      <div className={cn('flex gap-3 pt-1', mobile ? 'sticky bottom-0 bg-white/90 backdrop-blur py-3' : 'justify-end')}>
         {onCancel && <Button variant="outline" size={mobile ? 'lg' : 'md'} onClick={onCancel}>Cancel</Button>}
         <Button size={mobile ? 'lg' : 'md'} className={mobile ? 'flex-1' : ''} onClick={submit} icon={<ClipboardCheck size={18} />}>{initial ? 'Save changes' : 'Submit daily report'}</Button>
       </div>
     </div>
   )
 }
+
 export function ReportView({ r, onClose }: { r: Rec | null; onClose: () => void }) {
   if (!r) return null
   const run = runningReports(db.all('siteReports').filter((x) => x.woId === r.woId))[r.id]; const wo = db.get('workOrders', r.woId)
@@ -119,7 +143,7 @@ export function DailySiteProgress() {
   const list = rows.filter((r) => !proj || r.projectId === proj)
   const cols: ColDef[] = [{ key: 'date', label: 'Date', type: 'date' }, { key: 'proj', label: 'Project / Work order', value: (r) => db.get('projects', r.projectId)?.name, render: (r) => <div><p className="font-semibold max-w-[260px] truncate">{db.get('projects', r.projectId)?.name}</p><p className="text-xs text-muted">{db.get('workOrders', r.woId)?.woNumber}</p></div> }, { key: 'pipeSize', label: 'Pipe' }, { key: 'metersToday', label: 'Today (m)', align: 'right', render: (r) => <b className="tabular-nums">{num(r.metersToday)}</b> }, { key: 'total', label: 'Total (m)', align: 'right', value: (r) => run[r.id]?.total, render: (r) => <span className="tabular-nums">{num(run[r.id]?.total)}</span> }, { key: 'rem', label: 'Remaining (m)', align: 'right', value: (r) => run[r.id]?.remaining, render: (r) => <span className="tabular-nums text-amber-600">{num(run[r.id]?.remaining)}</span> }, { key: 'pc', label: '%', value: (r) => run[r.id]?.pct, render: (r) => <span className="font-semibold">{run[r.id]?.pct}%</span> }, { key: 'manpower', label: 'Manpower', align: 'right' }, { key: 'status', label: 'Status', type: 'badge' }, { key: 'photos', label: 'Photos', type: 'files' }, { key: 'eng', label: 'Engineer', value: (r) => db.get('employees', r.engineerId)?.name || '' , render: (r) => db.get('employees', r.engineerId)?.name || '—' }]
   const td = rows.filter((r) => r.date === today() || r.date === daysAgo(1))
-  if (sp.has('new') || sp.get('edit')) { const rec = sp.get('edit') ? db.get('siteReports', sp.get('edit')!) : null; const back = () => setSp({}, { replace: true }); return <FormPage title={rec ? 'Edit Daily Site Report' : 'New Daily Site Report'} subtitle="Meters laid, manpower, machinery, photos and remarks — progress is calculated automatically" icon={<HardHat size={24} />} backLabel="Daily Site Progress" onBack={back} hideFooter><FormSection n={1} title="Site report" desc="Choose the project and work order, then enter today's work"><DailyReportForm initial={rec} onSaved={back} onCancel={back} /></FormSection></FormPage> }
+  if (sp.has('new') || sp.get('edit')) { const rec = sp.get('edit') ? db.get('siteReports', sp.get('edit')!) : null; const back = () => setSp({}, { replace: true }); return <FormPage title={rec ? 'Edit Daily Site Report' : 'New Daily Site Report'} subtitle="Meters laid, manpower, machinery, photos and remarks — progress is calculated automatically" icon={<HardHat size={24} />} backLabel="Daily Site Progress" onBack={back} hideFooter><DailyReportForm initial={rec} onSaved={back} onCancel={back} /></FormPage> }
   return (
     <div>
       <PageHeader title="Daily Site Progress" icon={<HardHat size={22} />} subtitle="Reports submitted by site engineers · previous, today, total and remaining calculated automatically" actions={<><select className="input !w-auto" value={proj} onChange={(e) => setProj(e.target.value)}><option value="">All projects</option>{app.scoped('projects').map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>{perm.a && <Button icon={<Plus size={17} />} onClick={() => setSp({ new: '1' })}>New daily report</Button>}</>} />

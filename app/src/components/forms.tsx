@@ -79,7 +79,7 @@ export function FilesInput({ value = [], onChange, capture, imagesOnly, big }: {
       onChange([...(value || []), ...out])
     } finally { setBusy(false) }
   }
-  const btn = cn('flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-brand-200 text-brand-700 bg-brand-50/50 font-semibold hover:bg-brand-50 hover:border-brand-400 transition', big ? 'h-14 text-base flex-1' : 'h-10 text-sm px-4')
+  const btn = cn('flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-brand-200 text-brand-700 bg-brand-50/50 font-semibold hover:bg-brand-50 hover:border-brand-400 transition', big ? 'h-14 text-[15px] flex-1 min-w-0 whitespace-nowrap px-2' : 'h-10 text-sm px-4')
   return (
     <div>
       <div className="flex flex-wrap gap-2">

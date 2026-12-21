@@ -4,7 +4,7 @@ import { CrudPage, DataTable, type ColDef, type CrudConfig } from '../components
 import { db, toast, confirmDialog } from '../lib/store'
 import { useApp, stockByItem } from '../lib/domain'
 import { cn, fmtDate, groupBy, money, moneyShort, num, sum, today } from '../lib/utils'
-import { Badge, Button, Card, CardHeader, Empty, Modal, PageHeader, Progress, StatCard } from '../components/ui'
+import { Badge, Button, Card, CardHeader, Empty, Modal, PageHeader, Progress, StatCard, Tabs } from '../components/ui'
 import { FieldWrap, FormBody, validate, type FieldDef } from '../components/forms'
 import { Bars, PALETTE } from '../components/charts'
 import { go } from '../router'
@@ -112,6 +112,17 @@ export function AttrManager({ attr }: { attr: 'dia' | 'thickness' | 'brand' }) {
         <FieldWrap label={attr === 'brand' ? 'Brand / manufacturer name' : `${T[2]} (mm)`} required><input autoFocus className="input" type={attr === 'brand' ? 'text' : 'number'} step="any" value={val} onChange={(e) => setVal(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && saveValue()} placeholder={attr === 'dia' ? 'e.g. 125' : attr === 'thickness' ? 'e.g. 6.2' : 'e.g. Finolex'} /></FieldWrap>
       </Modal>
       <Modal open={itemFor !== null} onClose={() => setItemFor(null)} width="max-w-2xl" title="Add pipe item" subtitle={`New item with ${word} ${itemFor}${T[3] ? ' ' + T[3] : ''}`} footer={<><Button variant="outline" onClick={() => setItemFor(null)}>Cancel</Button><Button onClick={saveItem}>Add to Item Master</Button></>}><FormBody fields={itemFields} values={iv} setValues={setIv} errors={ie} /></Modal>
+    </div>
+  )
+}
+
+/** One page for the three pipe attributes (replaces three separate pages). */
+export function PipeAttributes() {
+  const [t, setT] = useState<'dia' | 'thickness' | 'brand'>('dia')
+  return (
+    <div>
+      <Tabs value={t} onChange={setT} tabs={[{ id: 'dia', label: 'Pipe sizes' }, { id: 'thickness', label: 'Thickness' }, { id: 'brand', label: 'Brands' }]} className="mb-5" />
+      <AttrManager key={t} attr={t} />
     </div>
   )
 }

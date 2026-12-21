@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ListChecks, ArrowRight, Handshake, Wrench as WrenchIcon, AlertTriangle, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BarChart3, Bell, BookOpen, Boxes, Briefcase, Building2, CalendarDays, Calculator, CheckCircle2, ChevronDown, ChevronRight, Circle, ClipboardCheck, ClipboardList, Clock, Database, FileSpreadsheet, FileText, FolderOpen, HandCoins, HardHat, History, Landmark, LayoutDashboard, Layers, MapPin, MessageSquare, Package, PackageCheck, PackageMinus, PackagePlus, Phone, Receipt, Ruler, Scale, Settings, ShieldCheck, ShoppingCart, SlidersHorizontal, Tag, Target, TrendingUp, Truck, Undo2, User, Users, Factory, Banknote, Wallet } from 'lucide-react'
-import { useApp } from '../lib/domain'
+import { Camera, ListChecks, ArrowRight, Handshake, Wrench as WrenchIcon, AlertTriangle, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BarChart3, Bell, BookOpen, Boxes, Briefcase, Building2, CalendarDays, Calculator, CheckCircle2, ChevronDown, ChevronRight, Circle, ClipboardCheck, ClipboardList, Clock, Database, FileSpreadsheet, FileText, FolderOpen, HandCoins, HardHat, History, Landmark, LayoutDashboard, Layers, MapPin, MessageSquare, Package, PackageCheck, PackageMinus, PackagePlus, Phone, Receipt, Ruler, Scale, Settings, ShieldCheck, ShoppingCart, SlidersHorizontal, Tag, Target, TrendingUp, Truck, Undo2, User, Users, Factory, Banknote, Wallet } from 'lucide-react'
+import { useApp, homeFor } from '../lib/domain'
 import { roleMods } from '../lib/perms'
 import { useAlerts } from '../lib/alerts'
 import { cn } from '../lib/utils'
@@ -22,7 +22,7 @@ const GS: Record<string, [any, string]> = {
   't-dash': [LayoutDashboard, 'blue'], 't-crm': [Handshake, 'emerald'], 't-purchase': [ShoppingCart, 'amber'], 't-inv': [Boxes, 'violet'], 't-rep': [BarChart3, 'orange'],
   'f-dash': [LayoutDashboard, 'orange'], 'f-prod': [Package, 'amber'], 'f-raw': [Boxes, 'teal'], 'f-production': [Factory, 'rose'], 'f-qc': [ShieldCheck, 'emerald'], 'f-rep': [BarChart3, 'violet'],
   'p-dash': [LayoutDashboard, 'teal'], 'p-proj': [HardHat, 'blue'], 'p-wo': [ClipboardCheck, 'violet'], 'p-site': [WrenchIcon, 'amber'], 'p-daily': [ClipboardList, 'emerald'], 'p-exp': [Wallet, 'rose'], 'p-rep': [BarChart3, 'orange'],
-  's-org': [Building2, 'blue'], 's-data': [Database, 'teal'], 's-lists': [ListChecks, 'violet'], 's-gen': [Settings, 'slate'], 'c-acc': [Banknote, 'emerald'], 'c-hr': [Users, 'blue'], 'c-studio': [FileSpreadsheet, 'teal'], 'c-rep': [FolderOpen, 'amber'],
+  'm-report': [ClipboardList, 'blue'], 'm-expense': [Receipt, 'amber'], 'm-bill': [Camera, 'violet'], 'm-att': [Clock, 'emerald'], 'm-hist': [History, 'sky'], 'm-proj': [HardHat, 'teal'], 's-org': [Building2, 'blue'], 's-data': [Database, 'teal'], 's-lists': [ListChecks, 'violet'], 's-gen': [Settings, 'slate'], 'c-acc': [Banknote, 'emerald'], 'c-hr': [Users, 'blue'], 'c-studio': [FileSpreadsheet, 'teal'], 'c-rep': [FolderOpen, 'amber'],
 }
 const iconFor = (label: string) => RULES.find(([r]) => r.test(label))?.[1] || Circle
 const toneFor = (label: string) => TONES[[...label].reduce((a, c) => a + c.charCodeAt(0), 0) % TONES.length]
@@ -115,8 +115,8 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const badges: Record<string, number> = Object.fromEntries(alerts.map((a) => [a.to, a.count]))
   const mods = roleMods(app.role)
   const sections = NAV.map((s) => ({ ...s, groups: s.groups.filter((g) => (g.path ? canSee({ modules: g.modules, roles: g.roles }, app.role, mods) : g.modules.some((m) => mods.includes(m)) && (g.items || []).some((i) => !i.roles || i.roles.includes(app.role)))).map((g) => (g.items ? { ...g, items: g.items.filter((i) => !i.roles || i.roles.includes(app.role)) } : g)) })).filter((s) => s.groups.length)
-  const cur = matchNav(loc.pathname); const homeActive = loc.pathname.startsWith('/home'); const activeSection = homeActive ? null : cur?.section.id
-  const [openSec, setOpenSec] = useState<string | null>(activeSection || null)
+  const home = homeFor(app.role); const cur = matchNav(loc.pathname); const homeActive = loc.pathname === home || (home === '/home' && loc.pathname.startsWith('/home')); const activeSection = homeActive ? null : cur?.section.id
+  const [openSec, setOpenSec] = useState<string | null>(activeSection || (app.role === 'Site Engineer' ? 'mywork' : null))
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(cur ? { [cur.group.id]: true } : {})
   useEffect(() => { if (activeSection) setOpenSec(activeSection); if (cur) setOpenGroups((o) => ({ ...o, [cur.group.id]: true })) }, [activeSection, cur?.group.id])
   return (
@@ -124,7 +124,7 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <div className="px-5 h-[76px] flex items-center shrink-0"><Logo light /></div>
       <div className="relative flex-1 min-h-0 flex flex-col">
       <nav className="flex-1 overflow-y-auto thin-scroll px-3 pb-6 space-y-1.5">
-        <NavLink to="/home" end onClick={onNavigate} className="block">
+        <NavLink to={home} end onClick={onNavigate} className="block">
           {({ isActive }) => <div className={cn('flex items-center gap-3 rounded-2xl px-2 py-2 transition-all', isActive ? 'bg-white shadow-soft border border-gold-400/50' : 'hover:bg-white/70 border border-transparent')}><span className="size-10 rounded-2xl grid place-items-center text-gold-400 bg-gradient-to-br from-navy-800 to-navy-950 ring-1 ring-gold-500/40 shadow-[0_8px_18px_-8px_rgba(11,27,58,.9)]" style={isActive ? { boxShadow: '0 8px 18px -6px rgba(201,162,75,.65)' } : undefined}>{HOME_ICON}</span><span className="font-bold text-[14.5px] text-ink">Dashboard</span></div>}
         </NavLink>
         {sections.map((s) => {

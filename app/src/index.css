@@ -83,3 +83,8 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size
 @keyframes wave{0%,100%{transform:rotate(0)}25%{transform:rotate(18deg)}75%{transform:rotate(-12deg)}}
 
 .tbl tbody tr:hover td.act-cell { background: #f8faff; }
+@keyframes pagein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* no stray focus box on sidebar links after click (keyboard focus keeps its ring inside) */
+aside a:focus, aside button:focus { outline: none; }
+aside a:focus-visible, aside button:focus-visible { outline: 2px solid rgba(40,80,221,.45); outline-offset: -2px; }

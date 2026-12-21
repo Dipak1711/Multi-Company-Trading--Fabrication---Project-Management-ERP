@@ -10,6 +10,8 @@ export const HIDDEN_PATHS: string[] = [
   '/fabrication/quality', '/fabrication/stages', '/fabrication/completion', '/fabrication/consumption', '/fabrication/finished', '/fabrication/costing', '/fabrication/daily', '/fabrication/reports',
   // Projects
   '/projects/planning', '/projects/sites', '/projects/progress', '/projects/meters', '/projects/clients', '/projects/documents', '/projects/reports', '/projects/reimbursements',
+  // Duplicates of another page (same data shown twice)
+  '/trading/inventory/inward', '/trading/inventory/transfers', '/fabrication/planning', '/fabrication/thickness', '/fabrication/brands', '/projects/materials', '/common/notifications',
   // Common
   '/common/accounts/chart', '/common/accounts/journal', '/common/hr/departments', '/common/hr/leaves', '/common/hr/documents', '/common/documents', '/common/settings',
 ]

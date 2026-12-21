@@ -15,7 +15,7 @@ import { Comms, Customers, Followups, Invoices, Leads, Quotations, SalesOrders }
 import { MaterialInward, PurchaseBills, PurchaseOrders, PurchaseRequests, PurchaseReturns, Suppliers } from './pages/purchase'
 import { Categories, IntercompanyTransfers, Items, LowStockAlerts, MovementHistory, PipeInventory, StockAdjustment, StockInward, StockOutward, StockOverview, StockTransfer } from './pages/inventory'
 import { DailyProduction, FabricationStages, MaterialPlanning, ProductionCompletion, ProductionCosting, ProductionEntries, ProductionOrders } from './pages/fabrication'
-import { AttrManager, FabMaterialConsumption, QualityControl } from './pages/fabrication2'
+import { AttrManager, PipeAttributes, FabMaterialConsumption, QualityControl } from './pages/fabrication2'
 import { DailySiteProgress, MaterialConsumption, ProjectDetail, ProjectWorkOrders, ProjectsList } from './pages/projects'
 import { ClientManagement, PipelineTracking, ProjectDocuments, ProjectPlanning, Profitability, SiteManagement } from './pages/projects2'
 import { Advances, Reimbursements, SiteExpenses, SiteOverview } from './pages/siteexp'
@@ -23,7 +23,7 @@ import { BusinessExpenses, CashBank, ChartOfAccounts, CustomerPayments, Journal,
 import { Allocation, Attendance, Departments, EmployeeDocs, Employees, Leaves, Payroll, SalaryStructure, Statutory } from './pages/hr'
 import { BackupRestore, Companies, DropdownLists, RolesPermissions, UsersPage } from './pages/settings'
 import { Documents, GeneralSettings, Notifications } from './pages/common2'
-import { MobileAttendance, MobileExpense, MobileHistory, MobileHome, MobileMore, MobileProject, MobileProjects, MobileReport, MobileShell } from './pages/mobile'
+import { MobileAttendance, MobileHome, MobileMore, MobileProject, MobileProjects, MobileReportPage, MobileExpensePage } from './pages/mobile'
 const ReportStudio = lazy(() => import('./pages/studio'))
 const Reports = lazy(() => import('./pages/reports'))
 const L = (el: ReactElement) => <Suspense fallback={<div className="skeleton h-64" />}>{el}</Suspense>
@@ -40,6 +40,7 @@ function Guard() {
   const ok = FLAT.filter((x) => x.path === f?.path).some((x) => canSee(x, app.role, mods))
   return f && ok ? <Outlet /> : <Navigate to={home} replace />
 }
+function EngineerFrame() { return <Outlet /> }
 function Login_() {
   // opening /login always shows the sign-in page; an active session is signed out so another user can log in
   useEffect(() => { if (getSession().userId) setSession({ userId: null }) }, [])
@@ -79,7 +80,7 @@ const router = createBrowserRouter([
         // ---------------- Fabrication
         { path: '/fabrication/dashboard', element: <FabricationDashboard /> },
         { path: '/fabrication/products', element: <Items /> }, { path: '/fabrication/categories', element: <Categories /> },
-        { path: '/fabrication/raw-material', element: <StockOverview mode="raw" title="Raw Material Inventory" sub="Pipes, fittings, flanges and consumables available for production" /> }, { path: '/fabrication/pipes', element: <PipeInventory /> }, { path: '/fabrication/pipe-sizes', element: <AttrManager attr="dia" /> }, { path: '/fabrication/thickness', element: <AttrManager attr="thickness" /> }, { path: '/fabrication/brands', element: <AttrManager attr="brand" /> },
+        { path: '/fabrication/raw-material', element: <StockOverview mode="raw" title="Raw Material Inventory" sub="Pipes, fittings, flanges and consumables available for production" /> }, { path: '/fabrication/pipes', element: <PipeInventory /> }, { path: '/fabrication/pipe-sizes', element: <PipeAttributes /> }, { path: '/fabrication/thickness', element: <AttrManager attr="thickness" /> }, { path: '/fabrication/brands', element: <AttrManager attr="brand" /> },
         { path: '/fabrication/planning', element: <MaterialPlanning /> }, { path: '/fabrication/orders', element: <ProductionOrders /> }, { path: '/fabrication/consumption', element: <FabMaterialConsumption /> }, { path: '/fabrication/entries', element: <ProductionEntries /> }, { path: '/fabrication/stages', element: <FabricationStages /> }, { path: '/fabrication/completion', element: <ProductionCompletion /> }, { path: '/fabrication/finished', element: <StockOverview mode="finished" title="Finished Goods" sub="Fabricated products ready for dispatch or sale" /> },
         { path: '/fabrication/quality', element: <QualityControl /> },
         { path: '/fabrication/daily', element: <DailyProduction /> }, { path: '/fabrication/costing', element: <ProductionCosting /> }, { path: '/fabrication/reports', element: L(<Reports only={['prod', 'stock']} title="Fabrication Reports" sub="Production output and pipe size-wise stock" />) },
@@ -95,10 +96,10 @@ const router = createBrowserRouter([
         { path: '/common/accounts/dashboard', element: <FinanceDashboard /> }, { path: '/common/accounts/chart', element: <ChartOfAccounts /> }, { path: '/common/accounts/receipts', element: <CustomerPayments /> }, { path: '/common/accounts/payments', element: <SupplierPayments /> }, { path: '/common/accounts/bank', element: <CashBank /> }, { path: '/common/accounts/expenses', element: <BusinessExpenses /> }, { path: '/common/accounts/journal', element: <Journal /> }, { path: '/common/accounts/receivable', element: <Outstanding kind="receivable" /> }, { path: '/common/accounts/payable', element: <Outstanding kind="payable" /> }, { path: '/common/accounts/pnl', element: <Statement kind="pnl" /> }, { path: '/common/accounts/balance-sheet', element: <Statement kind="bs" /> }, { path: '/common/accounts/cash-flow', element: <Statement kind="cf" /> },
         { path: '/common/hr/employees', element: <Employees /> }, { path: '/common/hr/departments', element: <Departments /> }, { path: '/common/hr/attendance', element: <Attendance /> }, { path: '/common/hr/leaves', element: <Leaves /> }, { path: '/common/hr/salary', element: <SalaryStructure /> }, { path: '/common/hr/payroll', element: <Payroll /> }, { path: '/common/hr/statutory', element: <Statutory /> }, { path: '/common/hr/documents', element: <EmployeeDocs /> },
         { path: '/common/studio', element: L(<ReportStudio />) }, { path: '/common/reports', element: L(<Reports />) }, { path: '/common/documents', element: <Documents /> }, { path: '/common/notifications', element: <Notifications /> },
-        { path: '/common/companies', element: <Companies /> }, { path: '/common/users', element: <UsersPage /> }, { path: '/common/roles', element: <RolesPermissions /> }, { path: '/common/dropdowns', element: <DropdownLists /> }, { path: '/common/backup', element: <BackupRestore /> }, { path: '/common/settings', element: <GeneralSettings /> },
-      ] },
-      { element: <MobileShell />, children: [
-        { path: '/m', element: <MobileHome /> }, { path: '/m/projects', element: <MobileProjects /> }, { path: '/m/projects/:id', element: <MobileProject /> }, { path: '/m/report', element: <MobileReport /> }, { path: '/m/expense', element: <MobileExpense /> }, { path: '/m/bill', element: <MobileExpense photoFirst /> }, { path: '/m/attendance', element: <MobileAttendance /> }, { path: '/m/history', element: <MobileHistory /> }, { path: '/m/more', element: <MobileMore /> },
+        { path: '/common/companies', element: <Companies /> }, { path: '/common/users', element: <UsersPage /> }, { path: '/common/roles', element: <RolesPermissions /> }, { path: '/common/dropdowns', element: <DropdownLists /> },
+        { element: <EngineerFrame />, children: [
+          { path: '/m', element: <MobileHome /> }, { path: '/m/projects', element: <MobileProjects /> }, { path: '/m/projects/:id', element: <MobileProject /> }, { path: '/m/report', element: <MobileReportPage /> }, { path: '/m/expense', element: <MobileExpensePage /> }, { path: '/m/bill', element: <Navigate to="/m/expense?new=bill" replace /> }, { path: '/m/attendance', element: <MobileAttendance /> }, { path: '/m/history', element: <Navigate to="/m/report" replace /> }, { path: '/m/more', element: <MobileMore /> },
+        ] }, { path: '/common/backup', element: <BackupRestore /> }, { path: '/common/settings', element: <GeneralSettings /> },
       ] },
     ] },
     { path: '*', element: <Navigate to="/" replace /> },
