@@ -51,7 +51,7 @@ export function Card({ children, className, hover, ...p }: { children: ReactNode
 }
 export function CardHeader({ title, subtitle, action, icon }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-3">
+    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 px-4 sm:px-5 pt-5 pb-3">
       <div className="flex items-center gap-3 min-w-0">
         {icon && <div className="size-9 rounded-xl bg-brand-50 text-brand-600 grid place-items-center shrink-0">{icon}</div>}
         <div className="min-w-0"><h3 className="font-display font-bold text-[15px] text-ink truncate">{title}</h3>{subtitle && <p className="text-xs text-muted mt-0.5">{subtitle}</p>}</div>
@@ -73,10 +73,10 @@ export function StatCard({ label, value, format = (n) => String(Math.round(n)), 
   return (
     <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay, duration: 0.5, ease: [0.16, 1, 0.3, 1] }} className="card card-hover p-4 sm:p-5 relative overflow-hidden group">
       <div className="absolute -right-8 -top-8 size-28 rounded-full bg-gradient-to-br from-brand-100/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-      <div className="flex items-start justify-between relative">
+      <div className="flex items-start justify-between relative gap-2">
         <div className="min-w-0">
           <p className="text-[12px] font-semibold text-muted uppercase tracking-wide">{label}</p>
-          <p className="font-display font-extrabold text-[21px] sm:text-[26px] leading-tight mt-1.5 text-ink truncate"><CountUp value={value} format={format} /></p>
+          <p className="font-display font-extrabold text-[19px] sm:text-[26px] leading-tight mt-1.5 text-ink sm:truncate break-words"><CountUp value={value} format={format} /></p>
           {sub && <p className="text-xs text-muted mt-1.5 flex items-center gap-1.5">{trend !== undefined && <span className={cn('font-bold', trend >= 0 ? 'text-emerald-600' : 'text-rose-600')}>{trend >= 0 ? '▲' : '▼'} {Math.abs(trend)}%</span>}{sub}</p>}
         </div>
         <div className={cn('size-9 sm:size-11 rounded-xl sm:rounded-2xl grid place-items-center shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3', tones[tone])}>{icon}</div>

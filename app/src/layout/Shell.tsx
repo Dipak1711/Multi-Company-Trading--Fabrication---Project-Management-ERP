@@ -79,6 +79,18 @@ export default function Shell() {
   useEffect(() => { setDrawer(false) }, [loc.pathname])
   useEffect(() => { const h = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setCmd((c) => !c) } }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h) }, [])
   useEffect(() => { document.getElementById('main-scroll')?.scrollTo({ top: 0 }) }, [loc.pathname])
+  useEffect(() => { // label table cells so wide tables can stack as cards on phones
+    const root = document.getElementById('main-scroll'); if (!root) return
+    let raf = 0
+    const run = () => root.querySelectorAll('table.tbl').forEach((t) => {
+      const ths = [...t.querySelectorAll('thead th')].map((h) => (h.textContent || '').trim())
+      if (ths.length > 3 && !t.classList.contains('hidden')) t.classList.add('tbl-stack')
+      t.querySelectorAll('tbody tr').forEach((tr) => [...tr.children].forEach((td, i) => { if (!td.hasAttribute('data-label')) td.setAttribute('data-label', ths[i] ?? '') }))
+    })
+    const mo = new MutationObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(run) })
+    mo.observe(root, { childList: true, subtree: true }); run()
+    return () => { mo.disconnect(); cancelAnimationFrame(raf) }
+  }, [loc.pathname])
   const [qs] = useSearchParams(); const cur = matchNav(loc.pathname); const sec = cur?.section
   const crumbs: { label: string; to?: string }[] = loc.pathname.startsWith('/home') ? [{ label: 'Dashboard' }] : cur ? [{ label: 'Dashboard', to: homeFor(app.role) }, ...(sec!.id === 'mywork' ? [] : [{ label: sec!.label }]), ...(cur.group.path ? [] : [{ label: cur.group.label }]), { label: cur.label, to: qs.has('new') || qs.has('edit') ? loc.pathname : undefined }, ...(qs.has('new') ? [{ label: 'New' }] : qs.has('edit') ? [{ label: 'Edit' }] : [])] : []
   return (
