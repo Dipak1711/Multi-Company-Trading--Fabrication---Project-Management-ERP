@@ -150,7 +150,7 @@ function ProjectForm({ editId, onClose }: { editId: string | null; onClose: () =
     if (editing) db.update('projects', editing.id, v); else db.insert('projects', { ...v, companyId: cid }); toast.success(`Project ${editing ? 'updated' : 'created'} successfully`); onClose()
   }
   const sec = (keys: string[]) => fields.filter((f) => keys.includes(f.key))
-  const secs: [string, string, string[]][] = [['Project details', 'Name, code, client and status', [...(app.isAll ? ['companyId'] : []), 'name', 'code', 'customerId', 'status']], ['Location & team', 'Where the work happens and who manages it', ['location', 'managerId']], ['Contract & schedule', 'Value, work order and dates', ['contractValue', 'woNumber', 'startDate', 'endDate']]]
+  const secs: [string, string, string[]][] = [['Project details', 'Name, code, client and status', [...(app.isAll ? ['companyId'] : []), 'name', 'code', 'customerId', 'status']], ['Location & team', 'Where the work happens and who manages it', ['location', 'managerId']], ['Contract & schedule', 'Value, work order and dates', ['contractValue', 'startDate', 'endDate']]]
   return (
     <FormPage title={editing ? 'Edit Project' : 'New Project'} subtitle={editing ? 'Update the project details and save.' : 'Create a pipeline or infrastructure project'} icon={<HardHat size={24} />} backLabel="Projects" onBack={onClose} onSave={save} saveLabel={editing ? 'Save changes' : 'Create project'} errorCount={Object.keys(err).length}>
       {secs.map(([t, d, keys], i) => <FormSection key={t} n={i + 1} title={t} desc={d} error={sec(keys).some((f) => err[f.key])}><FormBody fields={sec(keys)} values={v} setValues={setV} errors={err} cols={3} /></FormSection>)}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { hiddenFields } from '../lib/features'
 import { resolveOptions } from '../lib/lists'
 import { useSearchParams } from 'react-router-dom'
 import { FormPage, FormSection } from './FormPage'
@@ -177,7 +178,7 @@ export function CrudPage({ cfg }: { cfg: CrudConfig }) {
   const scoped = cfg.scoped !== false
   const rows = useMemo(() => (scoped ? app.scoped(cfg.col) : app.d[cfg.col] || []).filter((r) => (cfg.filter ? cfg.filter(r, app) : true)), [app.d, cid])
   const fields: FieldDef[] = useMemo(() => {
-    const base = [...cfg.fields]
+    const hid = hiddenFields(cfg.col); const base = cfg.fields.filter((f) => !hid.includes(f.key))
     if (scoped && isAll) base.unshift({ key: 'companyId', label: 'Company', type: 'select', required: true, options: app.allowed.map((c) => ({ value: c.id, label: c.name })) })
     return base
   }, [cfg, isAll, app.allowed])
@@ -219,7 +220,7 @@ export function CrudPage({ cfg }: { cfg: CrudConfig }) {
     db.remove(cfg.col, r.id); cfg.afterDelete?.(r); toast.success(`${cfg.singular} deleted`)
   }
   const stats = cfg.stats?.(rows, app)
-  const columns = useMemo(() => (scoped && isAll ? [{ key: 'companyId', label: 'Company', render: (r: Rec) => <span className="text-xs font-semibold text-brand-700 bg-brand-50 rounded-md px-2 py-0.5">{db.get('companies', r.companyId)?.short}</span> } as ColDef, ...cfg.columns] : cfg.columns), [cfg, isAll])
+  const columns = useMemo(() => (scoped && isAll ? [{ key: 'companyId', label: 'Company', render: (r: Rec) => <span className="text-xs font-semibold text-brand-700 bg-brand-50 rounded-md px-2 py-0.5">{db.get('companies', r.companyId)?.short}</span> } as ColDef, ...cfg.columns.filter((c) => !hiddenFields(cfg.col).includes(c.key))] : cfg.columns.filter((c) => !hiddenFields(cfg.col).includes(c.key))), [cfg, isAll])
   const sections = useMemo(() => buildSections(fields, cfg.sections), [fields, cfg.sections])
 
   if (formOpen) {

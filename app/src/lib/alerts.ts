@@ -12,7 +12,6 @@ export function useAlerts(): Alert[] {
     const od = app.scoped('invoices').filter((i) => payState(i).label === 'Overdue'); if (od.length) out.push({ id: 'od', text: `${od.length} sales invoices are overdue`, to: '/common/accounts/receivable', tone: 'bg-rose-500', division: 'Common', count: od.length })
     const po = app.scoped('productionOrders').filter((o) => o.status !== 'Completed' && o.dueDate < today()); if (po.length) out.push({ id: 'po', text: `${po.length} production orders are past due date`, to: '/fabrication/orders', tone: 'bg-amber-500', division: 'Fabrication', count: po.length })
     const pend = app.scoped('expenses').filter((e) => e.status === 'Pending'); if (pend.length) out.push({ id: 'ex', text: `${pend.length} site expenses awaiting approval`, to: '/projects/approvals', tone: 'bg-amber-500', division: 'Projects', count: pend.length })
-    const lv = app.scoped('leaves').filter((l) => l.status === 'Pending'); if (lv.length) out.push({ id: 'lv', text: `${lv.length} leave requests pending`, to: '/common/hr/leaves', tone: 'bg-violet-500', division: 'Common', count: lv.length })
     return out
   }, [app.d, app.cid])
 }

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { isHiddenPath } from '../lib/features'
 import { ListChecks, Gauge, Database, Banknote, BarChart3, Boxes, Building2, ClipboardCheck, Factory, FileSpreadsheet, FolderOpen, HardHat, Home, LayoutDashboard, Layers, Package, Settings, ShieldCheck, ShoppingCart, TrendingUp, Users, Wallet, Wrench } from 'lucide-react'
 
 export type NavItem = { path: string; label: string; roles?: string[] }
@@ -10,7 +11,7 @@ const F = ['Super Admin', 'Company Admin', 'Fabrication Supervisor', 'Store Mana
 const P = ['Super Admin', 'Company Admin', 'Project Manager']
 export const DIV_COLORS = { trading: ['#2850DD', '#1E3A8A'], fabrication: ['#D97706', '#9A3412'], projects: ['#0D9488', '#115E59'], common: ['#6D28D9', '#4C1D95'], settings: ['#475569', '#1E293B'] } as const
 
-export const NAV: NavSection[] = [
+const FULL_NAV: NavSection[] = [
   { id: 'trading', label: 'Trading Management', short: 'Trading', tagline: 'Purchase, sales & stock', icon: <TrendingUp size={18} />, c1: '#2850DD', c2: '#1E3A8A', groups: [
     { id: 't-dash', label: 'Trading Dashboard', icon: <LayoutDashboard size={16} />, modules: ['dash'], path: '/trading/dashboard', roles: T },
     { id: 't-crm', label: 'CRM & Sales', icon: <TrendingUp size={16} />, modules: ['crm'], items: [{ path: '/trading/crm/leads', label: 'CRM & Leads' }, { path: '/trading/crm/customers', label: 'Customers' }, { path: '/trading/crm/followups', label: 'Follow-ups' }, { path: '/trading/crm/quotations', label: 'Quotations' }, { path: '/trading/crm/sales-orders', label: 'Sales Orders' }, { path: '/trading/crm/invoices', label: 'Sales Invoices' }, { path: '/trading/crm/communication', label: 'Customer Communication' }] },
@@ -48,6 +49,8 @@ export const NAV: NavSection[] = [
     { id: 's-gen', label: 'General Settings', icon: <Settings size={16} />, modules: ['settings'], path: '/common/settings' },
   ] },
 ]
+/** Navigation actually shown: FULL_NAV minus anything listed in lib/features.ts */
+export const NAV: NavSection[] = FULL_NAV.map((sec) => ({ ...sec, groups: sec.groups.filter((g) => !(g.path && isHiddenPath(g.path))).map((g) => (g.items ? { ...g, items: g.items.filter((i) => !isHiddenPath(i.path)) } : g)).filter((g) => g.path || (g.items && g.items.length)) })).filter((sec) => sec.groups.length)
 export const HOME_ICON = <Gauge size={20} strokeWidth={2} />
 export const ICONS = { Layers }
 
